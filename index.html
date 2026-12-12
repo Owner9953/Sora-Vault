@@ -1140,12 +1140,6 @@ document.getElementById('ageNo').onclick=()=>{ document.getElementById('nsfwTogg
 /* ---------- Events ---------- */
 document.getElementById('generateBtn').onclick=generate;
 document.getElementById('loadMoreBtn').onclick=generate;
-// infinite scroll: auto-load more when sentinel enters view
-try{
-  const sentinel = document.getElementById('loadmoreArea');
-  const io = new IntersectionObserver(entries=>{ if(entries[0].isIntersecting && !loading) generate(); }, {rootMargin:'300px'});
-  io.observe(sentinel);
-}catch(e){}
 document.getElementById('categorySelect').onchange=e=>{ selectedCategory=e.target.value; };
 
 document.getElementById('sortSelect').onchange=()=>{ shuffledOrder=null; renderGrid(); };
