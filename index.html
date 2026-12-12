@@ -680,6 +680,16 @@ let lightboxIndex = -1;
 let loading = false;
 let waveBars = Array.from({length:24},()=>Math.random()*0.3+0.1);
 
+/* ---------- Image cache (localStorage) ---------- */
+function saveImages(){
+  try { STORE.set('sv_images', currentImages.slice(-200)); } catch(e){}
+}
+let saveImagesTimer = null;
+function scheduleSaveImages(){
+  clearTimeout(saveImagesTimer);
+  saveImagesTimer = setTimeout(saveImages, 600);
+}
+
 /* ---------- Render providers ---------- */
 function renderProviders(){
   const list = document.getElementById('providerList');
@@ -802,6 +812,7 @@ function makeCard(img, isVault, idx){
       badge.textContent = `${img.width}×${img.height}`;
       badge.title = 'Original size';
       card.style.aspectRatio = `${img.width}/${img.height}`;
+      scheduleSaveImages();
     } else {
       badge.textContent = '?';
       badge.title = 'Dimension unknown';
@@ -977,6 +988,7 @@ async function generate(){
     const seen = new Set(currentImages.map(x=>x.url));
     filtered.forEach(img=>{ if(!seen.has(img.url)){ seen.add(img.url); currentImages.push(img); added++; } });
   }
+  saveImages();
   loading=false;
   document.getElementById('loadingBar').classList.remove('active');
   shuffledOrder = null;
@@ -1176,6 +1188,9 @@ function init(){
   updateCategorySelect();
   renderQuickTags();
   document.getElementById('vaultCount').textContent=favorites.length;
+  // restore cached image metadata/dimensions for instant repeat visits
+  const cached = STORE.get('sv_images', []);
+  if(Array.isArray(cached) && cached.length){ currentImages = cached; }
   renderGrid();
   renderPulse();
   if(settings.autoLoad) generate();
