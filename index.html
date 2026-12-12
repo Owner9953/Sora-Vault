@@ -69,7 +69,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent)}
 .loading-bar span{display:block;height:100%;width:40%;background:var(--accent);animation:loadbar 1.2s ease-in-out infinite}
 @keyframes loadbar{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
 .toast-container{position:fixed;top:60px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px}
-.toast{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:.85rem;max-width:320px;box-shadow:var(--shadow)}
+.toast{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:.85rem;max-width:min(320px,calc(100vw - 32px));box-shadow:var(--shadow)}
 .toast.success{border-color:var(--good)}
 .toast.error{border-color:var(--bad)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(4,5,20,.75);backdrop-filter:blur(6px);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
@@ -92,7 +92,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent)}
 .agegate{position:fixed;inset:0;background:rgba(4,5,20,.85);backdrop-filter:blur(8px);z-index:300;display:none;align-items:center;justify-content:center}
 .agegate.open{display:flex}
 .agegate .box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px;max-width:400px;text-align:center}
-.pulse-panel{position:fixed;bottom:16px;right:16px;width:320px;max-height:420px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;z-index:60;display:none;flex-direction:column;gap:10px}
+.pulse-panel{position:fixed;bottom:16px;right:16px;width:320px;max-width:calc(100vw - 32px);max-height:420px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;z-index:60;display:none;flex-direction:column;gap:10px}
 .pulse-panel.open{display:flex}
 .pulse-row{display:flex;align-items:center;gap:8px;font-size:.8rem}
 .pulse-row .name{flex:1;font-weight:600}
@@ -297,7 +297,7 @@ const STORE = {
 /* ---------- Settings ---------- */
 let settings = Object.assign({
   theme:'dark', layout:'dynamic', autoLoad:true, useProxy:true, rateMode:'smart',
-  maxConc:4, nsfwConsent:false, customProviders:''
+  maxConc:12, nsfwConsent:false, customProviders:''
 }, STORE.get('sv_settings',{}));
 if(!['dynamic'].includes(settings.layout)) settings.layout='dynamic';
 function applySettings(){
@@ -411,7 +411,7 @@ function fetchAnimepixels(prov, opts){
 }
 
 function fetchImnb(prov, opts){
-  const count = Math.min(20, opts.count||12);
+  const count = Math.min(4, opts.count||12);
   const calls = Array.from({length:count},()=>fetchJSON('https://waifu.imnb.cn:8443/api/open/image/random-info',prov,true));
   return Promise.all(calls).then(ds=>ds.map(d=>{
     const info=d.data||d;
@@ -704,7 +704,9 @@ function renderGrid(){
     if(!favList.length){ grid.innerHTML='<div class="empty"><div class="big">🔎</div><p>No vault items match.</p></div>'; displayImages=[]; return; }
     const sorted = getSortedImages(favList);
     displayImages = sorted;
-    sorted.forEach((img,i)=> grid.appendChild(makeCard(img,true,i)));
+    const frag = document.createDocumentFragment();
+    sorted.forEach((img,i)=> frag.appendChild(makeCard(img,true,i)));
+    grid.appendChild(frag);
     return;
   }
   grid.innerHTML='';
@@ -717,7 +719,9 @@ function renderGrid(){
   }
   const sorted = getSortedImages(baseList);
   displayImages = sorted;
-  sorted.forEach((img,i)=> grid.appendChild(makeCard(img,false,i)));
+  const frag = document.createDocumentFragment();
+  sorted.forEach((img,i)=> frag.appendChild(makeCard(img,false,i)));
+  grid.appendChild(frag);
   if(loading){ for(let i=0;i<6;i++){const s=document.createElement('div');s.className='skeleton';grid.appendChild(s);} }
   updateStatus(`${sorted.length} shown · ${currentImages.length} total`);
   scheduleMasonry();
@@ -726,7 +730,7 @@ function renderGrid(){
 function makeCard(img, isVault, idx){
   const card = document.createElement('div');
   card.className='imgcard';
-  card.style.animationDelay = (idx*40)+'ms';
+  card.style.animationDelay = Math.min(idx*15, 200)+'ms';
   if(img.width && img.height) card.style.aspectRatio = `${img.width}/${img.height}`; else card.style.aspectRatio = '16/9';
   const fav = favSet.has(img.id);
   card.innerHTML = `
@@ -845,7 +849,10 @@ function openLightbox(i){
   let ci = 0;
   const tryLoad = () => {
     if(ci >= candidates.length){ spinner.style.display='none'; lbImg.style.opacity='1'; toast('Image failed to load','error'); return; }
-    lbImg.src = candidates[ci++];
+    const c = candidates[ci++];
+    if(c.startsWith('https://proxy.cors.dev/')){ lbImg.crossOrigin='anonymous'; }
+    else { lbImg.removeAttribute('crossorigin'); lbImg.crossOrigin=null; }
+    lbImg.src = c;
   };
   lbImg.onload = () => {
     spinner.style.display='none'; lbImg.style.opacity='1';
