@@ -1,596 +1,1075 @@
-<html>
-
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <base href="https://waifu.io">
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Waifu Generator</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sora Vault — Anime Image Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05061a; --bg2:#0a0d22; --panel:rgba(16,20,46,.55); --panel2:rgba(22,26,58,.7);
+  --border:rgba(140,160,255,.16); --text:#eef1ff; --muted:#9aa3d6; --accent:#8b5cff; --accent2:#22d3ee; --pink:#ff5fa2; --violet:#a855f7;
+  --good:#34d399; --warn:#fbbf24; --bad:#f87171; --radius:16px; --shadow:0 20px 60px rgba(0,0,0,.55);
+  --glass:blur(18px) saturate(140%);
+}
+[data-theme="light"]{ --bg:#f2f4ff; --bg2:#e9ecff; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.85); --border:rgba(80,90,160,.18); --text:#1a1d3a; --muted:#5a6088; }
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;position:relative}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(900px 600px at 8% -5%,rgba(139,92,255,.35),transparent 60%),
+  radial-gradient(700px 500px at 92% 8%,rgba(34,211,238,.22),transparent 55%),
+  radial-gradient(800px 600px at 50% 110%,rgba(255,95,162,.18),transparent 60%),
+  var(--bg);animation:drift 24s ease-in-out infinite alternate}
+@keyframes drift{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(18deg)}}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px);background-size:28px 28px;opacity:.35}
+a{color:var(--accent2);text-decoration:none}
+button{font-family:inherit}
+.app{display:flex;flex-direction:column;min-height:100vh;position:relative}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:12px 22px;background:rgba(5,6,26,.55);backdrop-filter:var(--glass);border-bottom:1px solid var(--border);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:1.3rem;letter-spacing:.5px}
+.logo .orb{width:34px;height:34px;border-radius:50%;background:conic-gradient(from 0deg,var(--accent),var(--accent2),var(--pink),var(--violet),var(--accent));box-shadow:0 0 28px rgba(139,92,255,.7);animation:spin 8s linear infinite;position:relative}
+.logo .orb::after{content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.6),transparent 60%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.searchbox{flex:1;max-width:560px;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:10px 18px;backdrop-filter:var(--glass);transition:border-color .2s,box-shadow .2s}
+.searchbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(139,92,255,.18)}
+.searchbox input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:.95rem}
+.topbar .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:linear-gradient(135deg,var(--accent),var(--violet));color:#fff;border:none;padding:10px 18px;border-radius:12px;cursor:pointer;font-weight:600;font-size:.9rem;transition:transform .2s,box-shadow .25s,filter .2s;box-shadow:0 6px 20px rgba(139,92,255,.35);position:relative;overflow:hidden}
+.btn::before{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.25),transparent 70%);transform:translateX(-100%);transition:transform .6s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(139,92,255,.5);filter:brightness(1.08)}
+.btn:hover::before{transform:translateX(100%)}
+.btn.ghost{background:var(--panel);border:1px solid var(--border);box-shadow:none;backdrop-filter:var(--glass)}
+.btn.ghost:hover{background:var(--panel2);border-color:var(--accent)}
+.btn.danger{background:linear-gradient(135deg,#f87171,#dc2626)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--border);font-size:.8rem;cursor:pointer;transition:all .25s;backdrop-filter:var(--glass)}
+.chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.chip.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;box-shadow:0 4px 16px rgba(139,92,255,.4)}
+.layout{display:flex;flex:1;gap:18px;padding:18px 22px;align-items:flex-start}
+.sidebar{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:78px;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}
+.sidebar::-webkit-scrollbar{width:6px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;backdrop-filter:var(--glass);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .25s,border-color .25s}
+.card:hover{border-color:rgba(139,92,255,.35)}
+.card h3{margin:0 0 12px;font-size:.82rem;font-weight:700;letter-spacing:.6px;color:var(--muted);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.card h3::before{content:'';width:3px;height:14px;border-radius:2px;background:linear-gradient(180deg,var(--accent),var(--accent2))}
+.provider-list{display:flex;flex-direction:column;gap:8px}
+.provider{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--border);cursor:pointer;transition:all .25s;position:relative;overflow:hidden}
+.provider::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(139,92,255,.08),transparent);transform:translateX(-100%);transition:transform .6s}
+.provider:hover::before{transform:translateX(100%)}
+.provider.disabled{opacity:.4;pointer-events:none}
+.provider:hover{border-color:var(--accent);transform:translateX(2px)}
+.provider.sel{border-color:var(--accent);background:linear-gradient(135deg,rgba(139,92,255,.18),rgba(34,211,238,.08))}
+.provider .dot{width:10px;height:10px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good);flex-shrink:0;transition:all .3s}
+.provider .dot.cooling{background:var(--warn);box-shadow:0 0 10px var(--warn);animation:pulse 1s ease-in-out infinite}
+.provider .dot.down{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
+.provider .info{flex:1;min-width:0}
+.provider .name{font-weight:600;font-size:.9rem}
+.provider .meta{font-size:.72rem;color:var(--muted);display:flex;gap:8px;align-items:center}
+.provider .ring{width:28px;height:28px;position:relative;flex-shrink:0}
+.ring svg{transform:rotate(-90deg)}
+.ring .bg{stroke:rgba(255,255,255,.1);stroke-width:3;fill:none}
+.ring .fg{stroke:var(--accent2);stroke-width:3;fill:none;stroke-linecap:round;transition:stroke-dashoffset .4s}
+.main{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 2px}
+.toolbar .left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type="checkbox"],input[type="number"],input[type="text"],textarea{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:10px;font-size:.85rem;outline:none;backdrop-filter:var(--glass);transition:border-color .2s,box-shadow .2s}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,255,.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.grid.dynamic{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.imgcard{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--border);cursor:pointer;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;aspect-ratio:3/4;content-visibility:auto;contain:layout style paint}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.imgcard:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 18px 40px rgba(139,92,255,.35),0 0 0 1px rgba(139,92,255,.4)}
+.imgcard img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.imgcard:hover img{transform:scale(1.08)}
+.imgcard .overlay{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.9));opacity:0;transition:opacity .3s;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;gap:6px;pointer-events:none}
+.imgcard:hover .overlay{opacity:1}
+.imgcard .meta{font-size:.75rem;color:#fff;display:flex;gap:6px;flex-wrap:wrap}
+.tag{background:rgba(139,92,255,.85);padding:3px 9px;border-radius:999px;font-size:.7rem;font-weight:500}
+.imgcard .actions{position:absolute;top:10px;right:10px;display:flex;gap:6px;opacity:0;transform:translateY(-6px);transition:all .3s}
+.imgcard:hover .actions{opacity:1;transform:translateY(0)}
+.iconbtn{width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.95rem;transition:all .2s}
+.iconbtn:hover{background:var(--accent);transform:scale(1.12);border-color:transparent}
+.imgcard .provider-badge{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px;font-size:.66rem;font-weight:600;color:#fff;border:1px solid rgba(255,255,255,.18);letter-spacing:.3px}
+.skeleton{background:linear-gradient(90deg,var(--panel),var(--panel2),var(--panel));background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:16px;aspect-ratio:3/4}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.empty{grid-column:1/-1;text-align:center;padding:80px 20px;color:var(--muted)}
+.empty .big{font-size:3.5rem;margin-bottom:12px;filter:drop-shadow(0 0 20px rgba(139,92,255,.5))}
+.loadmore{display:flex;justify-content:center;padding:24px}
+.pulse-panel{position:fixed;bottom:22px;right:22px;width:360px;max-height:460px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);backdrop-filter:var(--glass);box-shadow:var(--shadow);padding:16px;z-index:60;display:flex;flex-direction:column;gap:12px;animation:slideInRight .4s ease}
+@keyframes slideInRight{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+.pulse-panel h3{margin:0;font-size:.92rem;display:flex;align-items:center;gap:8px}
+.pulse-row{display:flex;align-items:center;gap:10px;font-size:.8rem}
+.pulse-row .name{flex:1;font-weight:600}
+.pulse-row .bar{flex:2;height:7px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden}
+.pulse-row .fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.pulse-row .count{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--muted);min-width:46px;text-align:right}
+.waveform{height:46px;display:flex;align-items:flex-end;gap:3px}
+.waveform span{flex:1;background:linear-gradient(180deg,var(--accent2),var(--accent));border-radius:3px 3px 0 0;min-height:3px;transition:height .25s;box-shadow:0 0 8px rgba(34,211,238,.3)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(4,5,20,.7);backdrop-filter:blur(10px);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;animation:fadeIn .25s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-backdrop.open{display:flex}
+.modal{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:20px;max-width:960px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:24px;backdrop-filter:var(--glass);animation:popIn .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes popIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.lightbox{display:grid;grid-template-columns:1fr 340px;gap:18px}
+.lightbox .imgwrap{background:#000;border-radius:16px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:420px;box-shadow:inset 0 0 60px rgba(0,0,0,.6)}
+.lightbox img{max-width:100%;max-height:72vh;object-fit:contain}
+.lightbox .info h2{margin:0 0 10px;font-size:1.15rem;font-weight:700}
+.lightbox .info .row{display:flex;gap:8px;margin:7px 0;font-size:.88rem;flex-wrap:wrap;align-items:center}
+.lightbox .info .label{color:var(--muted);min-width:70px;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px}
+.toast-container{position:fixed;top:88px;right:22px;z-index:200;display:flex;flex-direction:column;gap:10px}
+.toast{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;backdrop-filter:var(--glass);font-size:.88rem;animation:slidein .35s cubic-bezier(.2,.8,.2,1);max-width:340px;box-shadow:var(--shadow)}
+.toast.success{border-color:var(--good);box-shadow:0 8px 24px rgba(52,211,153,.2)}
+.toast.error{border-color:var(--bad);box-shadow:0 8px 24px rgba(248,113,113,.2)}
+@keyframes slidein{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.settings-grid label{display:flex;flex-direction:column;gap:5px;font-size:.85rem;font-weight:500}
+.settings-grid .full{grid-column:1/-1}
+.vault-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.vault-item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:1;cursor:pointer;transition:transform .25s;animation:fadeUp .4s ease both}
+.vault-item:hover{transform:scale(1.04)}
+.vault-item img{width:100%;height:100%;object-fit:cover}
+.vault-item .rm{position:absolute;top:6px;right:6px}
+.agegate{position:fixed;inset:0;background:rgba(4,5,20,.85);backdrop-filter:blur(12px);z-index:300;display:none;align-items:center;justify-content:center}
+.agegate.open{display:flex}
+.agegate .box{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:34px;max-width:440px;text-align:center;backdrop-filter:var(--glass)}
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dash-stat{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:14px;transition:transform .2s}
+.dash-stat:hover{transform:translateY(-2px);border-color:var(--accent)}
+.dash-stat .label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.dash-stat .value{font-size:1.7rem;font-weight:800;margin-top:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;overflow-wrap:anywhere;word-break:break-word}
+.dash-prov{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.dash-pcard{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;transition:transform .2s,border-color .2s}
+.dash-pcard:hover{transform:translateY(-2px);border-color:var(--accent)}
+.dash-pcard .row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.8rem}
+.dash-pcard .name{font-weight:700;font-size:.9rem}
+.dash-pcard .dot{width:8px;height:8px;border-radius:50%}
+.dash-pcard .dot.ok{background:var(--good);box-shadow:0 0 6px var(--good)}
+.dash-pcard .dot.cooling{background:var(--warn);box-shadow:0 0 6px var(--warn);animation:pulse 1s ease-in-out infinite}
+.dash-pcard .dot.down{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+.dash-rate{display:flex;flex-direction:column;gap:6px}
+.dash-rate .barrow{display:flex;align-items:center;gap:10px;font-size:.8rem}
+.dash-rate .barrow .name{width:120px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-rate .barrow .bar{flex:1;height:8px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
+.dash-rate .barrow .fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.dash-rate .barrow .meta{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--muted);min-width:90px;text-align:right}
+@media(max-width:900px){
+  .sidebar{position:static;max-height:none;width:100%;order:2}
+  .layout{flex-direction:column;padding:14px}
+  .main{order:1}
+  .lightbox{grid-template-columns:1fr}
+  .pulse-panel{width:calc(100%-28px);bottom:14px;right:14px}
+  .topbar{padding:10px 14px;gap:10px;flex-wrap:wrap}
+  .searchbox{max-width:100%;min-width:0}
+  .imgcard .actions{opacity:1;transform:none}
+  .imgcard .overlay{opacity:1}
+  .iconbtn{width:38px;height:38px}
+  .logo{font-size:1.1rem}
+  .logo .orb{width:28px;height:28px}
+}
+@media(max-width:600px){
+  .grid.dynamic{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .topbar{flex-wrap:wrap}
+  .topbar .actions{gap:6px;width:100%;justify-content:flex-end;flex-wrap:wrap}
+  .topbar .actions .btn{min-width:max-content;flex:0 0 auto}
+  .searchbox{flex:1 1 100%;max-width:100%}
+  .btn{padding:8px 12px;font-size:.82rem}
+  .modal{padding:16px;border-radius:16px}
+  .settings-grid{grid-template-columns:1fr}
+  .dash-stats{grid-template-columns:1fr}
+  .dash-rate .barrow{flex-wrap:wrap}
+  .dash-rate .barrow .name{width:auto;min-width:0}
+  .dash-rate .barrow .meta{min-width:0;text-align:left}
+}
 
-    /* General Styles */
-    body {
-      font-family: 'Roboto', sans-serif;
-      background: linear-gradient(to bottom, #343a40, #0D1117);
-      color: #e0e0e0;
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      overflow-x: hidden;
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-      backdrop-filter: blur(10px);
-    }
-
-    a {
-      color: #64b5f6;
-      text-decoration: none;
-      transition: color 0.3s;
-    }
-
-    a:hover {
-      color: #81d4fa;
-    }
-
-    /* Dashboard Layout */
-    .dashboard-container {
-      display: flex;
-      width: 100%;
-      flex-grow: 1;
-      padding: 20px;
-    }
-
-    .sidebar {
-      width: 280px;
-      background-color: rgba(33, 37, 41, 0.7);
-      border-right: 1px solid #495057;
-      padding: 25px;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(10px);
-      margin-right: 20px;
-    }
-
-    .main-content {
-      flex-grow: 1;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      border-radius: 12px;
-      background-color: rgba(33, 37, 41, 0.7);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(10px);
-    }
-
-    .container {
-      border-radius: 12px;
-      padding: 40px;
-      text-align: center;
-      max-width: 900px;
-      width: 100%;
-      transition: background-color 0.3s, box-shadow 0.3s;
-      border: 1px solid #495057;
-      margin-bottom: 20px;
-      backdrop-filter: blur(10px);
-    }
-
-    h1 {
-      font-size: 2.8em;
-      margin-bottom: 25px;
-      color: #64b5f6;
-      text-shadow: 0 0 12px rgba(100, 181, 246, 0.7);
-    }
-
-    p {
-      color: #90a4ae;
-      margin-bottom: 35px;
-      font-size: 1.1em;
-    }
-
-    #waifuImage {
-      max-width: 100%;
-      height: auto;
-      border-radius: 12px;
-      margin-top: 20px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-      transition: transform 0.3s;
-      border: 1px solid #495057;
-    }
-
-    #waifuImage:hover {
-      transform: scale(1.03);
-    }
-
-    button {
-      background-color: #388e3c;
-      border: none;
-      color: white;
-      padding: 14px 28px;
-      text-align: center;
-      text-decoration: none;
-      display: inline-block;
-      font-size: 1.1em;
-      margin: 10px 5px;
-      cursor: pointer;
-      border-radius: 8px;
-      transition: background-color 0.3s, transform 0.2s, box-shadow 0.3s;
-      box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4);
-    }
-
-    button:hover {
-      background-color: #43a047;
-      transform: translateY(-3px);
-      box-shadow: 0 7px 14px rgba(0, 0, 0, 0.5);
-    }
-
-    .options {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      margin-bottom: 35px;
-      width: 100%;
-    }
-
-    .option-group {
-      display: flex;
-      flex-direction: column;
-    }
-
-    label {
-      margin-bottom: 10px;
-      color: #cfd8dc;
-      font-size: 1em;
-      text-align: left;
-      font-weight: 700;
-    }
-
-    select,
-    input[type="checkbox"] {
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid #495057;
-      background-color: rgba(33, 37, 41, 0.5);
-      color: #eceff1;
-      font-size: 1em;
-      outline: none;
-      transition: border-color 0.3s, box-shadow 0.3s;
-      margin-bottom: 18px;
-    }
-
-    select:focus,
-    input[type="checkbox"]:focus {
-      border-color: #64b5f6;
-      box-shadow: 0 0 10px rgba(100, 181, 246, 0.5);
-    }
-
-    input[type="checkbox"] {
-      appearance: none;
-      width: 22px;
-      height: 22px;
-      border: 2px solid #495057;
-      border-radius: 6px;
-      cursor: pointer;
-      position: relative;
-      margin-bottom: 0;
-      transition: background-color 0.3s, border-color 0.3s;
-    }
-
-    input[type="checkbox"]:checked {
-      background-color: #64b5f6;
-      border-color: #64b5f6;
-    }
-
-    input[type="checkbox"]:checked::before {
-      content: '✔';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      color: #212529;
-      font-size: 14px;
-    }
-
-    .tag-cloud {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 30px;
-    }
-
-    .tag {
-      background-color: #343a40;
-      color: #90a4ae;
-      padding: 8px 16px;
-      border-radius: 18px;
-      font-size: 0.9em;
-      transition: background-color 0.3s, color 0.3s;
-      border: 1px solid #495057;
-    }
-
-    .tag:hover {
-      background-color: #64b5f6;
-      color: #212529;
-    }
-
-    /* Footer Styles */
-    footer {
-      text-align: center;
-      padding: 12px;
-      font-size: 0.8em;
-      color: #90a4ae;
-      backdrop-filter: blur(10px);
-    }
-
-    /* New Styles */
-    .sidebar h1 {
-      text-align: center;
-      margin-bottom: 30px;
-      color: #64b5f6;
-      text-shadow: 0 0 10px rgba(100, 181, 246, 0.6);
-    }
-
-    .sidebar a {
-      display: block;
-      padding: 12px 15px;
-      margin-bottom: 8px;
-      border-radius: 8px;
-      background-color: rgba(52, 58, 64, 0.6);
-      color: #eceff1;
-      text-decoration: none;
-      transition: background-color 0.3s, color 0.3s;
-      border: 1px solid #495057;
-      text-align: center;
-    }
-
-    .sidebar a:hover {
-      background-color: #64b5f6;
-      color: #212529;
-    }
-
-    .sidebar .options {
-      margin-top: 20px;
-    }
-  </style>
+</style>
 </head>
-
 <body>
-  <div class="dashboard-container">
+<div class="app">
+  <header class="topbar">
+    <div class="logo"><div class="orb"></div> Sora Vault</div>
+    <div class="searchbox"><span>🔍</span><input id="searchInput" placeholder="Search tags, characters, scenes... (Enter)"></div>
+    <div class="actions">
+      <button class="btn ghost" id="viewVaultBtn">Vault <span id="vaultCount">0</span></button>
+      <button class="btn ghost" id="pulseToggleBtn">Pulse</button>
+      <button class="btn ghost" id="dashboardBtn">Dashboard</button>
+      <button class="btn" id="settingsBtn">⚙ Settings</button>
+    </div>
+  </header>
+  <div class="layout">
     <aside class="sidebar">
-      <h1>WaifuGen</h1>
-      <div class="options">
-        <div class="option-group">
-          <label for="databaseSelect">Database:</label>
-          <select id="databaseSelect">
-            <option value="waifuim">IM</option>
-            <option value="waifupics">PICS</option>
-          </select>
-        </div>
-
-        <div class="option-group">
-          <label for="categorySelect">Category:</label>
-          <select id="categorySelect">
-          </select>
-        </div>
-
-        <div class="option-group">
-          <label for="gifCheckbox">Animated GIF:</label>
-          <input type="checkbox" id="gifCheckbox" disabled>
-        </div>
-
-        <div class="option-group">
-          <label for="nsfwSelect">NSFW (18+):</label>
-          <select id="nsfwSelect">
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-        </div>
-
-        <div class="option-group">
-          <label for="orientationSelect">Orientation:</label>
-          <select id="orientationSelect" style="display: none;">
-            <option value="">Random</option>
-            <option value="PORTRAIT">Portrait</option>
-            <option value="LANDSCAPE">Landscape</option>
-          </select>
-        </div>
+      <div class="card">
+        <h3>Providers</h3>
+        <div class="provider-list" id="providerList"></div>
       </div>
-      <button id="generateBtn">Generate Waifu</button>
+      <div class="card">
+        <h3>Category</h3>
+        <select id="categorySelect" style="width:100%"></select>
+      </div>
+      <div class="card">
+        <h3>Filters</h3>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input type="checkbox" id="nsfwToggle"> NSFW (18+)</label>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input type="checkbox" id="animatedToggle"> Animated only</label>
+        <label style="display:block;margin-bottom:6px;font-size:.8rem;color:var(--muted)">Orientation</label>
+        <select id="orientationSelect" style="width:100%">
+          <option value="">Any</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option>
+        </select>
+        <label style="display:block;margin:10px 0 6px;font-size:.8rem;color:var(--muted)">Count per load</label>
+        <input type="number" id="countInput" value="12" min="1" max="40" style="width:100%">
+      </div>
+      <div class="card">
+        <h3>Quick tags</h3>
+        <div id="quickTags" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
     </aside>
-
-    <main class="main-content">
-      <div class="container">
-        <p>Unleash your imagination and create the perfect AI companion!</p>
-        <div id="imageContainer"></div>
-        <button id="downloadBtn" style="display: none;">Download Waifu</button>
-        <div id="tagCloud" class="tag-cloud"></div>
+    <main class="main">
+      <div class="toolbar">
+        <div class="left">
+          <select id="sortSelect">
+            <option value="new">Newest first</option>
+            <option value="fav">Most favorited</option>
+            <option value="random">Shuffle</option>
+          </select>
+          <select id="layoutSelect">
+            <option value="dynamic">Dynamic</option>
+          </select>
+          <div class="chip" id="viewAllChip">All</div>
+          <div class="chip" id="viewVaultChip">Vault</div>
+        </div>
+        <div class="right">
+          <span id="statusText" style="font-size:.8rem;color:var(--muted)"></span>
+          <button class="btn ghost" id="loadMoreBtn">Load more</button>
+          <button class="btn" id="generateBtn">Generate</button>
+        </div>
       </div>
+      <div class="grid" id="grid"></div>
+      <div class="loadmore" id="loadmoreArea"></div>
     </main>
   </div>
+</div>
 
-  <footer>
-    These Waifus are made by real people around the world.
-    <br>
-    Made with by <a href="https://eer.su/Owner">Owner9953</a>
-  </footer>
+<!-- Lightbox -->
+<div class="modal-backdrop" id="lightboxBackdrop">
+  <div class="modal">
+    <div class="lightbox">
+      <div class="imgwrap"><img id="lbImg" src="" alt=""></div>
+      <div class="info">
+        <h2 id="lbTitle">Image</h2>
+        <div class="row"><span class="label">Provider</span><span id="lbProvider"></span></div>
+        <div class="row"><span class="label">Tags</span><span id="lbTags"></span></div>
+        <div class="row"><span class="label">Size</span><span id="lbSize"></span></div>
+        <div class="row"><span class="label">Source</span><a id="lbSource" href="#" target="_blank" rel="noopener">open</a></div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+          <button class="btn" id="lbFav">♡ Favorite</button>
+          <button class="btn ghost" id="lbDownload">Download</button>
+          <button class="btn ghost" id="lbCopy">Copy link</button>
+          <button class="btn ghost" id="lbClose">Close</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn ghost" id="lbPrev">◀ Prev</button>
+          <button class="btn ghost" id="lbNext">Next ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-  <script>
-    const generateBtn = document.getElementById('generateBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const imageContainer = document.getElementById('imageContainer');
-    const tagCloud = document.getElementById('tagCloud');
-    const databaseSelect = document.getElementById('databaseSelect');
-    const categorySelect = document.getElementById('categorySelect');
-    const gifCheckbox = document.getElementById('gifCheckbox');
-    const orientationSelect = document.getElementById('orientationSelect');
+<!-- Settings -->
+<div class="modal-backdrop" id="settingsBackdrop">
+  <div class="modal">
+    <h2 style="margin-top:0">Advanced Settings</h2>
+    <div class="settings-grid">
+      <label>Theme
+        <select id="setTheme"><option value="dark">Dark (Neon)</option><option value="light">Light</option></select>
+      </label>
+      <label>Grid layout
+        <select id="setLayout"><option value="dynamic">Dynamic</option></select>
+      </label>
+      <label>Auto-load on start
+        <select id="setAuto"><option value="true">Yes</option><option value="false">No</option></select>
+      </label>
+      <label>Use CORS proxy fallback
+        <select id="setProxy"><option value="true">Yes</option><option value="false">No</option></select>
+      </label>
+      <label>Rate limit mode
+        <select id="setRateMode"><option value="smart">Smart (auto-route)</option><option value="strict">Strict (queue)</option><option value="relaxed">Relaxed</option></select>
+      </label>
+      <label>Max concurrent requests
+        <input type="number" id="setMaxConc" value="4" min="1" max="12">
+      </label>
+      <label class="full">Custom provider endpoint (JSON)
+        <textarea id="setCustomProviders" rows="4" style="width:100%;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:8px;font-family:'JetBrains Mono',monospace;font-size:.75rem" placeholder='[{"id":"custom","name":"My API","url":"https://...","type":"image"}]'></textarea>
+      </label>
+      <label class="full">NSFW age consent
+        <select id="setAge"><option value="false">I am 18+ (allow NSFW)</option><option value="true">Restrict NSFW</option></select>
+      </label>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn" id="saveSettingsBtn">Save</button>
+      <button class="btn ghost" id="exportDataBtn">Export data</button>
+      <button class="btn ghost" id="importDataBtn">Import data</button>
+      <button class="btn ghost" id="clearDataBtn">Clear all data</button>
+      <button class="btn ghost" id="closeSettingsBtn">Close</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" style="display:none">
+  </div>
+</div>
 
-    const waifuImCategories = [
-      "waifu", "maid", "marin-kitagawa", "mori-calliope", "raiden-shogun", "oppai", "selfies", "uniform"
-    ];
-    const waifuPicsSfwCategories = [
-      "waifu", "neko", "shinobu", "megumin", "bully", "cuddle", "cry", "hug", "awoo", "kiss", "lick", "pat", "smug",
-      "bonk", "yeet", "blush", "smile", "wave", "highfive", "handhold", "nom", "bite", "glomp", "slap", "kill", "kick",
-      "happy", "wink", "poke", "dance", "cringe"
-    ];
-    const waifuPicsNsfwCategories = ["waifu", "neko", "trap", "blowjob"];
+<!-- Dashboard modal -->
+<div class="modal-backdrop" id="dashboardBackdrop">
+  <div class="modal" style="max-width:980px">
+    <h2 style="margin-top:0;display:flex;align-items:center;gap:10px">📊 Vault Dashboard <span id="dashRefresh" style="margin-left:auto;font-size:.75rem;color:var(--muted)"></span></h2>
+    <div class="dash-stats" id="dashStats"></div>
+    <h3 style="margin:14px 0 8px;font-size:.9rem;color:var(--muted);text-transform:uppercase">Providers</h3>
+    <div class="dash-prov" id="dashProviders"></div>
+    <h3 style="margin:14px 0 8px;font-size:.9rem;color:var(--muted);text-transform:uppercase">Rate-limit status</h3>
+    <div id="dashRate"></div>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="btn ghost" id="dashCloseBtn">Close</button>
+      <button class="btn ghost" id="dashRefreshBtn">Refresh</button>
+    </div>
+  </div>
+</div>
 
-    const waifuImDetailedCategories = {
-      "versatile": [
-        {
-          "tag_id": 13,
-          "name": "maid",
-          "description": "Cute womans or girl employed to do domestic work in their working uniform.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 12,
-          "name": "waifu",
-          "description": "A female anime/manga character.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 5,
-          "name": "marin-kitagawa",
-          "description": "One of two main protagonists (alongside Wakana Gojo) in the anime and manga series My Dress-Up Darling.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 14,
-          "name": "mori-calliope",
-          "description": "Mori Calliope is an English Virtual YouTuber (VTuber) associated with hololive as part of its first-generation English branch of Vtubers.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 15,
-          "name": "raiden-shogun",
-          "description": "Genshin Impact's Raiden Shogun is a fierce lady in the Genshin ranks.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 7,
-          "name": "oppai",
-          "description": "Girls with large breasts",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 10,
-          "name": "selfies",
-          "description": "A photo-like image of a waifu.",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 11,
-          "name": "uniform",
-          "description": "Girls wearing any kind of uniform, cosplay etc... ",
-          "is_nsfw": false
-        },
-        {
-          "tag_id": 17,
-          "name": "kamisato-ayaka",
-          "description": "Kamisato Ayaka is a playable Cryo character in Genshin Impact.",
-          "is_nsfw": false
-        }
-      ],
-      "nsfw": [
-        {
-          "tag_id": 1,
-          "name": "ass",
-          "description": "Girls with a large butt. ",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 4,
-          "name": "hentai",
-          "description": "Explicit sexual content.",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 6,
-          "name": "milf",
-          "description": "A sexually attractive middle-aged woman.",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 8,
-          "name": "oral",
-          "description": "Oral sex content.",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 9,
-          "name": "paizuri",
-          "description": "A subcategory of hentai that involves breast sex, also known as titty fucking.",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 2,
-          "name": "ecchi",
-          "description": "Slightly explicit sexual content. Show full to partial nudity. Doesn't show any genital.",
-          "is_nsfw": true
-        },
-        {
-          "tag_id": 3,
-          "name": "ero",
-          "description": "Any kind of erotic content, basically any nsfw image.",
-          "is_nsfw": true
-        }
-      ]
-    };
+<!-- Pulse panel -->
+<div class="pulse-panel" id="pulsePanel" style="display:none">
+  <h3>⚡ Vault Pulse <span style="margin-left:auto;font-size:.7rem;color:var(--muted)" id="pulseStatus">idle</span></h3>
+  <div class="waveform" id="waveform"></div>
+  <div id="pulseRows"></div>
+</div>
 
-    generateBtn.addEventListener('click', generateWaifu);
-    downloadBtn.addEventListener('click', downloadWaifu);
-    databaseSelect.addEventListener('change', populateCategories);
+<!-- Age gate -->
+<div class="agegate" id="ageGate">
+  <div class="box">
+    <h2>Age Verification</h2>
+    <p style="color:var(--muted)">Sora Vault may display NSFW content. Confirm you are 18 or older.</p>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+      <button class="btn" id="ageYes">I am 18+</button>
+      <button class="btn ghost" id="ageNo">I am under 18</button>
+    </div>
+  </div>
+</div>
 
-    function populateCategories() {
-      const selectedDatabase = databaseSelect.value;
-      categorySelect.innerHTML = '';
+<div class="toast-container" id="toasts"></div>
 
-      let categories;
-      if (selectedDatabase === 'waifuim') {
-        categories = waifuImDetailedCategories[document.getElementById('nsfwSelect').value === 'true' ? 'nsfw' : 'versatile'];
-        gifCheckbox.disabled = false;
-        orientationSelect.style.display = 'block';
-      } else if (selectedDatabase === 'waifupics') {
-        categories = document.getElementById('nsfwSelect').value === 'true' ? waifuPicsNsfwCategories : waifuPicsSfwCategories;
-        gifCheckbox.disabled = true;
-        orientationSelect.style.display = 'none';
+<script>
+/* ---------- Utilities ---------- */
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const $ = id => document.getElementById(id);
+function toast(msg,type='info'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.getElementById('toasts').appendChild(t);setTimeout(()=>t.remove(),3200)}
+function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
 
+/* ---------- Storage ---------- */
+const STORE = {
+  get(k,d=null){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))},
+  del(k){localStorage.removeItem(k)}
+};
+
+/* ---------- Settings ---------- */
+let settings = Object.assign({
+  theme:'dark', layout:'dynamic', autoLoad:true, useProxy:true, rateMode:'smart',
+  maxConc:4, nsfwConsent:false, customProviders:''
+}, STORE.get('sv_settings',{}));
+if(!['dynamic'].includes(settings.layout)) settings.layout='dynamic';
+function applySettings(){
+  document.documentElement.setAttribute('data-theme', settings.theme);
+  document.getElementById('grid').className='grid '+settings.layout;
+  $('layoutSelect').value=settings.layout;
+  $('setTheme').value=settings.theme;
+  $('setLayout').value=settings.layout;
+  $('setAuto').value=String(settings.autoLoad);
+  $('setProxy').value=String(settings.useProxy);
+  $('setRateMode').value=settings.rateMode;
+  $('setMaxConc').value=settings.maxConc;
+  $('setCustomProviders').value=settings.customProviders||'';
+  $('setAge').value=String(settings.nsfwConsent?'true':'false');
+}
+
+/* ---------- Rate limiter ---------- */
+class RateLimiter {
+  constructor(limit, windowMs){ this.limit=limit; this.windowMs=windowMs; this.tokens=limit; this.last=Date.now(); this.queue=[]; this.cooldownUntil=0; this.timer=null; }
+  refill(){ const now=Date.now(); const elapsed=now-this.last; this.tokens=Math.min(this.limit, this.tokens + elapsed*(this.limit/this.windowMs)); this.last=now; }
+  async acquire(){ 
+    while(Date.now()<this.cooldownUntil){ await sleep(this.cooldownUntil-Date.now()); }
+    this.refill();
+    if(this.tokens>=1){ this.tokens-=1; return; }
+    return new Promise(resolve=>{ this.queue.push(resolve); this.schedule(); });
+  }
+  schedule(){ if(this.timer) return; this.timer=setInterval(()=>{ this.refill(); while(this.tokens>=1 && this.queue.length){ this.tokens-=1; const r=this.queue.shift(); r(); } if(!this.queue.length){ clearInterval(this.timer); this.timer=null; } },60); }
+  markLimited(ms){ this.cooldownUntil=Date.now()+(ms||this.windowMs); this.tokens=0; }
+  status(){ this.refill(); return {tokens:this.tokens,limit:this.limit,cooldown:this.cooldownUntil,queued:this.queue.length}; }
+}
+
+/* ---------- Providers ---------- */
+const DEFAULT_CATS = {
+  image:['neko','waifu','kitsune','husbando','maid','uniform'],
+  gif:['hug','kiss','pat','smile','wink','blush','cry','dance','poke']
+};
+
+let providers = [];
+function makeProvider(p){ p.rl=new RateLimiter(p.limit,p.window); p.enabled=true; p.stats={req:0,err:0}; return p; }
+
+const NEKOSBEST_CATS = ['neko','waifu','kitsune','husbando'].concat(['angry','baka','bite','blush','bonk','bored','carry','clap','confused','cry','cuddle','dance','facepalm','feed','handhold','happy','highfive','hug','kick','kiss','laugh','nod','nom','nya','pat','peck','poke','pout','punch','run','salute','shake','shoot','shocked','shrug','sip','slap','sleep','smile','smug','spin','stare','teehee','think','thumbsup','tickle','wag','wave','wink','yawn','yeet']);
+
+function fetchNekosBest(prov, opts){
+  const cat = opts.category || 'neko';
+  const amount = Math.min(20, opts.count||12);
+  const url = `https://nekos.best/api/v2/${encodeURIComponent(cat)}?amount=${amount}`;
+  return fetchJSON(url, prov).then(d=>{
+    const res = d.results||[];
+    return res.map(r=>normalize({
+      id: r.url, url: r.url, provider: prov.id, tags: [cat, r.anime_name, r.artist_name].filter(Boolean),
+      width: r.dimensions&&r.dimensions.width, height: r.dimensions&&r.dimensions.height,
+      source: r.source_url||r.artist_href, animated: cat in {} || (r.url||'').endsWith('.gif')
+    }));
+  });
+}
+
+function fetchNekosia(prov, opts){
+  const cat = opts.category || 'catgirl';
+  const count = Math.min(20, opts.count||12);
+  const url = `https://api.nekosia.cat/api/v1/images/${encodeURIComponent(cat)}?count=${count}`;
+  return fetchJSON(url, prov).then(d=>{
+    const imgs = d.images||[d.image].filter(Boolean);
+    return imgs.map(r=>normalize({
+      id: r.id, url: r.image.original.url, provider: prov.id,
+      tags: (r.metadata&&r.metadata.tags?r.metadata.tags:[]).concat([cat]),
+      width: r.metadata&&r.metadata.dimensions&&r.metadata.dimensions.width,
+      height: r.metadata&&r.metadata.dimensions&&r.metadata.dimensions.height,
+      source: r.metadata&&r.metadata.source, animated:false,
+      color: r.colors&&r.colors.main
+    }));
+  });
+}
+
+function fetchNekosapi(prov, opts){
+  const limit = Math.min(20, opts.count||12);
+  const url = `https://api.nekosapi.com/v4/images/random?limit=${limit}`;
+  return fetchJSON(url, prov, true).then(d=>{
+    const arr = Array.isArray(d)?d:(d.items||[]);
+    return arr.map(r=>normalize({
+      id: r.id, url: r.url, provider: prov.id,
+      tags: r.tags||[], source: null, animated: (r.url||'').endsWith('.gif'),
+      width:null,height:null, nsfw: r.rating!=='safe'
+    }));
+  });
+}
+
+function fetchMarek(prov, opts){
+  const limit = Math.min(30, opts.count||12);
+  const params = new URLSearchParams({PageSize:String(limit), Page:'1'});
+  if(opts.category) params.set('IncludedTags', opts.category);
+  if(opts.nsfw) params.set('is_nsfw','true'); else params.set('is_nsfw','false');
+  const url = `https://api.marek-server.com/images?${params}`;
+  return fetchJSON(url, prov).then(d=>{
+    const items = d.items||[];
+    return items.map(r=>normalize({
+      id: r.id, url: r.url, provider: prov.id,
+      tags: (r.tags||[]).map(t=>t.name||t.slug||t), source: r.source,
+      width: r.width, height: r.height, animated: r.isAnimated,
+      nsfw: r.isNsfw
+    }));
+  });
+}
+
+function fetchAnimepixels(prov, opts){
+  const limit = Math.min(20, opts.count||12);
+  const url = `https://animepixels-api.vercel.app/api/media/random/image?limit=${limit}`;
+  // animepixels only single random; call multiple
+  const calls = Array.from({length:limit},()=>fetchJSON('https://animepixels-api.vercel.app/api/media/random/image',prov));
+  return Promise.all(calls).then(ds=>ds.map(d=>normalize({
+    id:d.id, url:d.url, provider:prov.id, tags:[d.category].filter(Boolean), source:null, animated:false
+  })));
+}
+
+function fetchImnb(prov, opts){
+  const count = Math.min(20, opts.count||12);
+  const calls = Array.from({length:count},()=>fetchJSON('https://waifu.imnb.cn:8443/api/open/image/random-info',prov,true));
+  return Promise.all(calls).then(ds=>ds.map(d=>{
+    const info=d.data||d;
+    return normalize({ id:info.imgurl||uid(), url:info.imgurl, provider:prov.id, tags:[info.category,info.device,info.domain].filter(Boolean), source:'https://waifu.imnb.cn:8443', animated:false, width:info.width, height:info.height });
+  }));
+}
+
+function fetchPicre(prov, opts){
+  const count = Math.min(12, opts.count||8);
+  // pic.re returns image directly; build list of unique image urls
+  const items = Array.from({length:count},(_,i)=>normalize({
+    id:'picre-'+uid(), url:`https://pic.re/image?${Date.now()}+${i}`, provider:prov.id, tags:['random'], source:null, animated:false
+  }));
+  return Promise.resolve(items);
+}
+
+async function fetchZerochan(prov, opts){
+  const limit = Math.min(20, opts.count||12);
+  const tag = opts.category ? opts.category.replace(/ /g,'+') : '';
+  const base = tag ? `https://www.zerochan.net/${tag}?json` : 'https://www.zerochan.net/?json';
+  const url = `${base}&l=${limit}`;
+  await (prov.rl && prov.rl.acquire());
+  prov.stats.req++;
+  try {
+    const r = await fetch(`https://proxy.cors.dev/${url}`);
+    if(r.status===429){ prov.rl && prov.rl.markLimited(parseInt(r.headers.get('Retry-After')||'60')*1000); throw new Error('429'); }
+    const txt = await r.text();
+    const start = txt.indexOf('{', txt.indexOf('{')+1);
+    let obj = null;
+    if(start>=0){
+      let depth=0, inStr=false, esc=false, end=-1;
+      for(let i=start;i<txt.length;i++){
+        const c=txt[i];
+        if(inStr){ if(esc){esc=false;} else if(c==='\\'){esc=true;} else if(c==='"'){inStr=false;} }
+        else { if(c==='"') inStr=true; else if(c==='{') depth++; else if(c==='}'){ depth--; if(depth===0){ end=i; break; } } }
       }
-
-      categories.forEach(category => {
-        const option = document.createElement('option');
-        option.value = category.name || category;
-        option.textContent = category.name || category;
-        categorySelect.appendChild(option);
-      });
+      const slice = end>=0 ? txt.slice(start,end+1) : txt.slice(start);
+      obj = JSON.parse(slice);
+    } else {
+      obj = JSON.parse(txt);
     }
+    const items = (obj && obj.items) || [];
+    return items.map(r=>normalize({
+      id:r.id, url: r.thumbnail || r.full || r.large || r.medium, provider:prov.id,
+      tags:[r.tag].filter(Boolean), source:r.source, width: parseInt(r.width)||null, height: parseInt(r.height)||null, animated:false
+    }));
+  } catch(e){
+    prov.stats.err++;
+    throw e;
+  }
+}
 
-    document.getElementById('nsfwSelect').addEventListener('change', () => {
-      if (databaseSelect.value === 'waifuim' || databaseSelect.value === 'waifupics') {
-        populateCategories();
+function fetchAnibg(prov, opts){
+  const limit = Math.min(30, opts.count||12);
+  const url = `https://anibg.com/api/v1/search?limit=${limit}`;
+  return fetchJSON(url, prov).then(d=>{
+    const items = d.results||[];
+    return items.map(r=>normalize({
+      id: r.id, url: r.image && r.image.url, provider: prov.id,
+      tags: [r.place_name||r.place, ...(r.tags||[])].filter(Boolean),
+      source: r.page, animated: false, nsfw:false,
+      width: r.image && r.image.width, height: r.image && r.image.height
+    }));
+  });
+}
+
+function fetchWaifuapi(prov, opts){
+  const limit = Math.min(30, opts.count||12);
+  const params = new URLSearchParams({PageSize:String(limit), Page:'1'});
+  if(opts.nsfw) params.set('IsNsfw','True'); else params.set('IsNsfw','False');
+  const url = `https://waifu-api-031n.onrender.com/images?${params}`;
+  return fetchJSON(url, prov).then(d=>{
+    const items = d.items||[];
+    return items.map(r=>normalize({
+      id: r.id, url: r.url, provider: prov.id,
+      tags: (r.tags||[]).map(t=>t.name||t.slug||t),
+      source: r.source, width: r.width, height: r.height,
+      animated: !!r.isAnimated, nsfw: !!r.isNsfw
+    }));
+  });
+}
+
+function normalize(o){
+  return {
+    id: o.id||uid(), url:o.url, provider:o.provider, tags:(o.tags||[]).filter(Boolean),
+    source:o.source||null, width:o.width||null, height:o.height||null,
+    animated:!!o.animated, nsfw:!!o.nsfw, color:o.color||null, fav:false
+  };
+}
+
+/* ---------- Fetch helpers ---------- */
+async function fetchJSON(url, prov, needsProxy=false, asText=false){
+  prov.rl && await prov.rl.acquire();
+  prov.stats.req++;
+  const proxyEnabled = settings.useProxy || needsProxy;
+  const parseResponse = async (r) => {
+    if(asText) return await r.text();
+    const ct = r.headers.get('content-type')||'';
+    if(ct.includes('json')) return r.json();
+    const t = await r.text();
+    try { return JSON.parse(t); } catch { return t; }
+  };
+  const markLimited = (r) => { if(r.status===429) prov.rl && prov.rl.markLimited(parseInt(r.headers.get('Retry-After')||'60')*1000); };
+  const direct = async () => {
+    const r = await fetch(url);
+    markLimited(r);
+    if(r.status===429) throw new Error('429');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return parseResponse(r);
+  };
+  const proxyFns = [
+    (u)=>`https://proxy.cors.dev/${u}`
+  ];
+  const viaProxy = async (fn) => {
+    const r = await fetch(fn(url));
+    markLimited(r);
+    if(r.status===429) throw new Error('429');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return parseResponse(r);
+  };
+  if(needsProxy){
+    if(!proxyEnabled){ prov.stats.err++; throw new Error('proxy disabled'); }
+    let lastErr = new Error('proxy fail');
+    for(const fn of proxyFns){
+      try { return await viaProxy(fn); } catch(e){ lastErr = e; }
+    }
+    prov.stats.err++;
+    throw lastErr;
+  }
+  try {
+    return await direct();
+  } catch(e){
+    if(proxyEnabled){
+      let lastErr = e;
+      for(const fn of proxyFns){
+        try { return await viaProxy(fn); } catch(e2){ lastErr = e2; }
       }
+    }
+    prov.stats.err++;
+    throw e;
+  }
+}
+
+/* ---------- Provider registry ---------- */
+function buildProviders(){
+  providers = [];
+  providers.push(makeProvider({id:'nekosbest',name:'Nekos.best',limit:200,window:60000,categories:{image:NEKOSBEST_CATS,gif:[]},fetch:fetchNekosBest,needsProxy:false}));
+  providers.push(makeProvider({id:'nekosia',name:'Nekosia',limit:60,window:60000,categories:{image:['catgirl','foxgirl','wolfgirl','animal-ears','tail','cute','maid','vtuber','girl','blue-hair','blonde','long-hair'],gif:[]},fetch:fetchNekosia,needsProxy:false}));
+  providers.push(makeProvider({id:'nekosapi',name:'Nekos API',limit:60,window:60000,categories:{image:['safe'],gif:[]},fetch:fetchNekosapi,needsProxy:true}));
+  providers.push(makeProvider({id:'marek',name:'Marek Waifu',limit:120,window:60000,categories:{image:['waifu','neko','oppai','maid','uniform','selfies'],gif:[]},fetch:fetchMarek,needsProxy:false}));
+  providers.push(makeProvider({id:'animepixels',name:'AnimePixels',limit:60,window:60000,categories:{image:['naruto','onepiece','aot','demon-slayer','jujutsu-kaisen'],gif:[]},fetch:fetchAnimepixels,needsProxy:false}));
+  providers.push(makeProvider({id:'imnb',name:'IMNB Vault',limit:60,window:60000,categories:{image:['dm','fj'],gif:[]},fetch:fetchImnb,needsProxy:true}));
+  providers.push(makeProvider({id:'picre',name:'Pic.re',limit:9999,window:60000,categories:{image:['random'],gif:[]},fetch:fetchPicre,needsProxy:false}));
+  providers.push(makeProvider({id:'zerochan',name:'Zerochan',limit:60,window:60000,categories:{image:['Genshin Impact','Vocaloid','Sword Art Online','Fate'],gif:[]},fetch:fetchZerochan,needsProxy:true}));
+  providers.push(makeProvider({id:'anibg',name:'AniBG',limit:300,window:60000,categories:{image:['school','classroom','street','city','nature','anime'],gif:[]},fetch:fetchAnibg,needsProxy:false}));
+  providers.push(makeProvider({id:'waifuapi',name:'Waifu API',limit:120,window:60000,categories:{image:['Waifu'],gif:[]},fetch:fetchWaifuapi,needsProxy:false}));
+  // custom providers from settings
+  try{
+    const c = JSON.parse(settings.customProviders||'[]');
+    c.forEach(cp=> providers.push(makeProvider({id:cp.id||uid(),name:cp.name||'Custom',limit:60,window:60000,categories:{image:[],gif:[]},fetch:async (prov,opts)=>{ const d=await fetchJSON(cp.url,prov); return [normalize({id:uid(),url:d.url||d.image||cp.url,provider:prov.id,tags:['custom']})]; },needsProxy:!!cp.proxy})));
+  }catch{}
+}
+
+/* ---------- State ---------- */
+let currentImages = [];
+let displayImages = [];
+let shuffledOrder = null;
+let favorites = STORE.get('sv_favorites',[]);
+const favSet = new Set(favorites.map(f=>f.id));
+let selectedProvider = null; // null = all enabled
+let selectedCategory = '';
+let viewMode = 'all'; // all|vault
+let lightboxIndex = -1;
+let loading = false;
+let waveBars = Array.from({length:24},()=>Math.random()*0.3+0.1);
+
+/* ---------- Render providers ---------- */
+function renderProviders(){
+  const list = document.getElementById('providerList');
+  list.innerHTML='';
+  providers.forEach(p=>{
+    const st = p.rl.status();
+    const cooldown = st.cooldown>Date.now();
+    const dotClass = cooldown?'cooling':(p.stats.err>p.stats.req*0.5 && p.stats.req>3?'down':'');
+    const pct = Math.round((st.tokens/st.limit)*100);
+    const el = document.createElement('div');
+    el.className='provider'+(p.enabled?'':' disabled');
+    el.innerHTML = `
+      <div class="dot ${dotClass}"></div>
+      <div class="info">
+        <div class="name">${p.name}</div>
+        <div class="meta"><span>${p.stats.req} req</span><span>${st.queued} q</span></div>
+      </div>
+      <div class="ring">
+        <svg width="26" height="26" viewBox="0 0 26 26">
+          <circle class="bg" cx="13" cy="13" r="10"></circle>
+          <circle class="fg" cx="13" cy="13" r="10" stroke-dasharray="62.83" stroke-dashoffset="${62.83*(1-pct/100)}"></circle>
+        </svg>
+      </div>`;
+    el.onclick = ()=>{ selectedProvider = (selectedProvider===p.id?null:p.id); renderProviders(); updateCategorySelect(); };
+    if(selectedProvider===p.id) el.style.borderColor='var(--accent)';
+    list.appendChild(el);
+  });
+}
+
+function updateCategorySelect(){
+  const sel = document.getElementById('categorySelect');
+  const provs = selectedProvider? providers.filter(p=>p.id===selectedProvider): providers.filter(p=>p.enabled);
+  const cats = new Set();
+  provs.forEach(p=> (p.categories.image||[]).forEach(c=>cats.add(c)));
+  sel.innerHTML='';
+  const any = document.createElement('option'); any.value=''; any.textContent='Any / random'; sel.appendChild(any);
+  [...cats].sort().forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o)});
+  if(selectedCategory) sel.value=selectedCategory;
+}
+
+/* ---------- Sorting ---------- */
+function getSortedImages(list){
+  const mode = (document.getElementById('sortSelect')||{}).value || 'new';
+  const src = list.slice();
+  if(mode==='random'){
+    if(!shuffledOrder || shuffledOrder.length!==src.length){
+      const idx = src.map((_,i)=>i);
+      for(let i=idx.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+      shuffledOrder = idx;
+    }
+    return shuffledOrder.map(i=>src[i]);
+  }
+  if(mode==='new'){
+    // newest first: reverse stored order for main, keep vault order (already newest first)
+    if(viewMode==='vault') return src;
+    return src.reverse();
+  }
+  if(mode==='fav'){
+    return src.sort((a,b)=> (favSet.has(b.id)?1:0) - (favSet.has(a.id)?1:0));
+  }
+  return src;
+}
+
+/* ---------- Render grid ---------- */
+function renderGrid(){
+  const grid = document.getElementById('grid');
+  if(viewMode==='vault'){
+    grid.innerHTML='';
+    if(!favorites.length){ grid.innerHTML='<div class="empty"><div class="big">💎</div><p>Your vault is empty. Favorite images to save them here.</p></div>'; displayImages=[]; return; }
+    const sorted = getSortedImages(favorites);
+    displayImages = sorted;
+    sorted.forEach((img,i)=> grid.appendChild(makeCard(img,true,i)));
+    return;
+  }
+  grid.innerHTML='';
+  if(!currentImages.length && !loading){ grid.innerHTML='<div class="empty"><div class="big">.EndsWith? 🌌</div><p>Press Generate to fill the vault.</p></div>'; displayImages=[]; return; }
+  const sorted = getSortedImages(currentImages);
+  displayImages = sorted;
+  sorted.forEach((img,i)=> grid.appendChild(makeCard(img,false,i)));
+  if(loading){ for(let i=0;i<6;i++){const s=document.createElement('div');s.className='skeleton';grid.appendChild(s);} }
+}
+
+function makeCard(img, isVault, idx){
+  const card = document.createElement('div');
+  card.className='imgcard';
+  const fav = favSet.has(img.id);
+  card.innerHTML = `
+    <img loading="lazy" decoding="async" src="${img.url}" alt="${(img.tags||[]).join(' ')}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22300%22><rect width=%22200%22 height=%22300%22 fill=%22%231a1d3a%22/><text x=%22100%22 y=%22150%22 fill=%22%239aa3d6%22 text-anchor=%22middle%22>⚠</text></svg>'">
+    <div class="provider-badge">${escapeHtml(providerName(img.provider))}</div>
+    <div class="actions">
+      <div class="iconbtn favbtn" title="Favorite">${fav?'❤':'♡'}</div>
+      <div class="iconbtn dlbtn" title="Download">⬇</div>
+      <div class="iconbtn openbtn" title="Open">⤢</div>
+    </div>
+    <div class="overlay"><div class="meta">${(img.tags||[]).slice(0,4).map(t=>`<span class="tag">${escapeHtml(t)}</span>`).join('')}</div></div>`;
+  card.querySelector('.favbtn').onclick = (e)=>{ e.stopPropagation(); toggleFav(img); };
+  card.querySelector('.dlbtn').onclick = (e)=>{ e.stopPropagation(); downloadImg(img); };
+  card.querySelector('.openbtn').onclick = (e)=>{ e.stopPropagation(); openLightbox(idx); };
+  card.onclick = ()=> openLightbox(idx);
+  return card;
+}
+
+function providerName(id){ const p=providers.find(x=>x.id===id); return p?p.name:id; }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- Favorites ---------- */
+function toggleFav(img){
+  if(favSet.has(img.id)){ favSet.delete(img.id); favorites = favorites.filter(f=>f.id!==img.id); toast('Removed from vault'); }
+  else { favSet.add(img.id); favorites.unshift({...img,fav:true}); toast('Saved to vault','success'); }
+  STORE.set('sv_favorites',favorites);
+  document.getElementById('vaultCount').textContent=favorites.length;
+  renderGrid();
+}
+function isFav(id){ return favSet.has(id); }
+
+/* ---------- Download ---------- */
+async function downloadImg(img){
+  try{
+    const r = await fetch(img.url, {mode:'cors'});
+    const b = await r.blob();
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    toast('Downloaded','success');
+  }catch(e){
+    const a=document.createElement('a'); a.href=img.url; a.download=`sora-${img.id}.jpg`; a.target='_blank'; document.body.appendChild(a); a.click(); a.remove();
+    toast('Opened image (CORS blocked direct download)');
+  }
+}
+
+/* ---------- Lightbox ---------- */
+function openLightbox(i){
+  const list = displayImages.length? displayImages : (viewMode==='vault'? favorites : currentImages);
+  if(i<0||i>=list.length) return;
+  lightboxIndex=i;
+  const img=list[i];
+  document.getElementById('lbImg').src=img.url;
+  document.getElementById('lbTitle').textContent=(img.tags&&img.tags[0])||'Image';
+  document.getElementById('lbProvider').textContent=providerName(img.provider);
+  document.getElementById('lbTags').textContent=(img.tags||[]).join(', ')||'—';
+  document.getElementById('lbSize').textContent=img.width&&img.height?`${img.width}×${img.height}`:'—';
+  const src=document.getElementById('lbSource'); src.href=img.source||img.url; src.textContent=img.source?'source':'image';
+  document.getElementById('lbFav').textContent=favSet.has(img.id)?'❤ Favorited':'♡ Favorite';
+  document.getElementById('lightboxBackdrop').classList.add('open');
+}
+function closeLightbox(){ document.getElementById('lightboxBackdrop').classList.remove('open'); lightboxIndex=-1; }
+document.getElementById('lbClose').onclick=closeLightbox;
+document.getElementById('lightboxBackdrop').addEventListener('click',e=>{if(e.target.id==='lightboxBackdrop')closeLightbox()});
+document.getElementById('lbPrev').onclick=()=>{ const list=displayImages.length?displayImages:(viewMode==='vault'?favorites:currentImages); openLightbox((lightboxIndex-1+list.length)%list.length); };
+document.getElementById('lbNext').onclick=()=>{ const list=displayImages.length?displayImages:(viewMode==='vault'?favorites:currentImages); openLightbox((lightboxIndex+1)%list.length); };
+document.getElementById('lbFav').onclick=()=>{ const list=displayImages.length?displayImages:(viewMode==='vault'?favorites:currentImages); toggleFav(list[lightboxIndex]); openLightbox(lightboxIndex); };
+document.getElementById('lbDownload').onclick=()=>{ const list=displayImages.length?displayImages:(viewMode==='vault'?favorites:currentImages); downloadImg(list[lightboxIndex]); };
+document.getElementById('lbCopy').onclick=()=>{ const list=displayImages.length?displayImages:(viewMode==='vault'?favorites:currentImages); navigator.clipboard.writeText(list[lightboxIndex].url); toast('Link copied','success'); };
+
+/* ---------- Generation ---------- */
+async function generate(){
+  if(loading) return;
+  loading=true; renderGrid(); updateStatus('Generating...');
+  const opts = {
+    category: document.getElementById('categorySelect').value,
+    count: parseInt(document.getElementById('countInput').value)||12,
+    nsfw: document.getElementById('nsfwToggle').checked,
+    animated: document.getElementById('animatedToggle').checked,
+    orientation: document.getElementById('orientationSelect').value,
+    search: document.getElementById('searchInput').value.trim()
+  };
+  if(opts.search) opts.category = opts.search;
+  const targets = selectedProvider? providers.filter(p=>p.id===selectedProvider && p.enabled) : providers.filter(p=>p.enabled);
+  // smart routing: sort by tokens desc
+  if(settings.rateMode==='smart'){
+    targets.sort((a,b)=> b.rl.status().tokens - a.rl.status().tokens);
+  }
+  const maxConc = settings.maxConc||4;
+  const batches = [];
+  for(const p of targets){
+    batches.push((async()=>{
+      try{
+        const imgs = await p.fetch(p, opts);
+        return {p, imgs, err:null};
+      }catch(e){ return {p, imgs:[], err:e.message||e}; }
+    })());
+  }
+  // concurrency limit
+  const results = [];
+  for(let i=0;i<batches.length;i+=maxConc){
+    const chunk = batches.slice(i,i+maxConc);
+    results.push(...await Promise.all(chunk));
+  }
+  let added=0;
+  for(const r of results){
+    if(r.err){ toast(`${r.p.name}: ${r.err}`,'error'); continue; }
+    const filtered = r.imgs.filter(img=>{
+      if(opts.nsfw===false && img.nsfw) return false;
+      if(opts.animated && !img.animated) return false;
+      if(opts.orientation && img.width && img.height){
+        const ratio = img.width/img.height;
+        if(opts.orientation==='portrait' && ratio>0.9) return false;
+        if(opts.orientation==='landscape' && ratio<1.1) return false;
+        if(opts.orientation==='square' && (ratio<0.9||ratio>1.1)) return false;
+      }
+      return !!img.url;
     });
+    // dedup
+    const seen = new Set(currentImages.map(x=>x.url));
+    filtered.forEach(img=>{ if(!seen.has(img.url)){ seen.add(img.url); currentImages.push(img); added++; } });
+  }
+  loading=false;
+  shuffledOrder = null;
+  renderGrid();
+  updateStatus(`+${added} images · ${currentImages.length} total`);
+  renderProviders();
+  pulseWave();
+}
 
-    populateCategories();
+/* ---------- Status ---------- */
+function updateStatus(t){ document.getElementById('statusText').textContent=t; }
 
-    async function generateWaifu() {
-      const selectedDatabase = databaseSelect.value;
-      const category = document.getElementById('categorySelect').value;
-      const isGif = document.getElementById('gifCheckbox').checked;
-      const nsfw = document.getElementById('nsfwSelect').value;
-      const orientation = document.getElementById('orientationSelect').value;
+/* ---------- Pulse panel ---------- */
+function renderPulse(){
+  const rows = document.getElementById('pulseRows');
+  rows.innerHTML='';
+  providers.filter(p=>p.enabled).forEach(p=>{
+    const st = p.rl.status();
+    const pct = Math.round((st.tokens/st.limit)*100);
+    const cooldown = st.cooldown>Date.now();
+    const row = document.createElement('div');
+    row.className='pulse-row';
+    row.innerHTML = `<span class="name">${p.name}</span><div class="bar"><div class="fill" style="width:${pct}%"></div></div><span class="count">${cooldown? Math.ceil((st.cooldown-Date.now())/1000)+'s' : st.tokens.toFixed(0)+'/'+st.limit}</span>`;
+    rows.appendChild(row);
+  });
+  // waveform
+  const wf = document.getElementById('waveform');
+  wf.innerHTML='';
+  waveBars.forEach(v=>{
+    const s=document.createElement('span'); s.style.height=(v*100)+'%'; wf.appendChild(s);
+  });
+}
+function pulseWave(){ waveBars = waveBars.map(()=>Math.random()*0.6+0.2); renderPulse(); }
+setInterval(()=>{ const p=document.getElementById('pulsePanel'); if(!p || p.style.display==='none') return; waveBars = waveBars.map(v=> Math.max(0.05, Math.min(1, v + (Math.random()-0.5)*0.25))); renderPulse(); }, 900);
 
-      let apiUrl;
-      let params = {};
+/* ---------- Dashboard ---------- */
+function openDashboard(){ document.getElementById('dashboardBackdrop').classList.add('open'); renderDashboard(); }
+function closeDashboard(){ document.getElementById('dashboardBackdrop').classList.remove('open'); }
+function renderDashboard(){
+  // stats
+  const totalReq = providers.reduce((a,p)=>a+(p.stats.req||0),0);
+  const totalErr = providers.reduce((a,p)=>a+(p.stats.err||0),0);
+  const enabled = providers.filter(p=>p.enabled).length;
+  const cooling = providers.filter(p=>p.rl.status().cooldown>Date.now()).length;
+  const queued = providers.reduce((a,p)=>a+(p.rl.status().queued||0),0);
+  const totalTokens = providers.reduce((a,p)=>{const s=p.rl.status();return a+s.tokens;},0);
+  const totalLimit = providers.reduce((a,p)=>a+p.rl.limit,0);
+  const stats = [
+    {label:'Total images', value: currentImages.length},
+    {label:'Favorites (vault)', value: favorites.length},
+    {label:'Providers', value: `${enabled}/${providers.length}`},
+    {label:'Total requests', value: totalReq},
+    {label:'Errors', value: totalErr},
+    {label:'Cooling down', value: cooling},
+    {label:'Queued', value: queued},
+    {label:'Rate tokens', value: `${totalTokens.toFixed(0)}/${totalLimit}`}
+  ];
+  const statsEl = document.getElementById('dashStats');
+  statsEl.innerHTML='';
+  stats.forEach(s=>{ const d=document.createElement('div'); d.className='dash-stat'; d.innerHTML=`<div class="label">${s.label}</div><div class="value">${s.value}</div>`; statsEl.appendChild(d); });
 
-      if (selectedDatabase === 'waifuim') {
-        apiUrl = `https://api.waifu.im/search`;
-        params = {
-          included_tags: category,
-          gif: isGif,
-          is_nsfw: nsfw,
-        };
-        if (orientation) {
-          params.orientation = orientation;
-        };
-      } else if (selectedDatabase === 'waifupics') {
-        apiUrl = `https://api.waifu.pics/${nsfw === 'true' ? 'nsfw' : 'sfw'}/${category}`;
-      }
+  // providers
+  const provEl = document.getElementById('dashProviders');
+  provEl.innerHTML='';
+  providers.forEach(p=>{
+    const st = p.rl.status();
+    const cooldown = st.cooldown>Date.now();
+    const down = p.stats.err>p.stats.req*0.5 && p.stats.req>3;
+    const dot = cooldown?'cooling':(down?'down':'ok');
+    const pct = Math.round((st.tokens/st.limit)*100);
+    const d=document.createElement('div'); d.className='dash-pcard';
+    d.innerHTML = `
+      <div class="row"><span class="dot ${dot}"></span><span class="name">${escapeHtml(p.name)}</span><span style="margin-left:auto;font-size:.72rem;color:var(--muted)">${p.enabled?'enabled':'disabled'}</span></div>
+      <div class="row"><span style="color:var(--muted)">requests</span><span style="margin-left:auto">${p.stats.req}</span></div>
+      <div class="row"><span style="color:var(--muted)">errors</span><span style="margin-left:auto">${p.stats.err}</span></div>
+      <div class="row"><span style="color:var(--muted)">tokens</span><span style="margin-left:auto">${st.tokens.toFixed(1)}/${st.limit}</span></div>
+      <div class="row"><span style="color:var(--muted)">queued</span><span style="margin-left:auto">${st.queued}</span></div>
+      <div class="row"><span style="color:var(--muted)">cooldown</span><span style="margin-left:auto">${cooldown? Math.ceil((st.cooldown-Date.now())/1000)+'s' : 'none'}</span></div>
+      <div style="margin-top:6px;height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div>`;
+    provEl.appendChild(d);
+  });
 
-      try {
-        let response;
-        if (selectedDatabase === 'waifuim') {
-          const urlParams = new URLSearchParams(params);
-          response = await fetch(`${apiUrl}?${urlParams}`);
-        } else {
-          response = await fetch(apiUrl);
-        }
-        const data = await response.json();
+  // rate status aggregate
+  const rateEl = document.getElementById('dashRate');
+  rateEl.innerHTML='';
+  const wrap = document.createElement('div'); wrap.className='dash-rate';
+  providers.filter(p=>p.enabled).forEach(p=>{
+    const st = p.rl.status();
+    const pct = Math.round((st.tokens/st.limit)*100);
+    const cooldown = st.cooldown>Date.now();
+    const row = document.createElement('div'); row.className='barrow';
+    row.innerHTML = `<span class="name">${escapeHtml(p.name)}</span><div class="bar"><div class="fill" style="width:${pct}%"></div></div><span class="meta">${cooldown? Math.ceil((st.cooldown-Date.now())/1000)+'s cooldown' : st.tokens.toFixed(0)+'/'+st.limit+' · '+st.queued+'q'}</span>`;
+    wrap.appendChild(row);
+  });
+  rateEl.appendChild(wrap);
 
-        let imageUrl, imageAlt;
+  document.getElementById('dashRefresh').textContent = 'Updated '+new Date().toLocaleTimeString();
+}
 
-        if (selectedDatabase === 'waifuim') {
-          if (data.images && data.images.length > 0) {
-            imageUrl = data.images[0].url;
-            imageAlt = data.images[0].tags.map(tag => tag.name).join(', ');
-          } else {
-            throw new Error('No images found');
-          }
-        } else if (selectedDatabase === 'waifupics') {
-          imageUrl = data.url;
-          imageAlt = `Waifu image from ${category}`;
-        }
+/* ---------- Settings modal ---------- */
+function openSettings(){ document.getElementById('settingsBackdrop').classList.add('open'); }
+function closeSettings(){ document.getElementById('settingsBackdrop').classList.remove('open'); }
+document.getElementById('settingsBtn').onclick=openSettings;
+document.getElementById('closeSettingsBtn').onclick=closeSettings;
+document.getElementById('settingsBackdrop').addEventListener('click',e=>{if(e.target.id==='settingsBackdrop')closeSettings()});
+document.getElementById('saveSettingsBtn').onclick=()=>{
+  settings.theme=document.getElementById('setTheme').value;
+  settings.layout=document.getElementById('setLayout').value;
+  settings.autoLoad=document.getElementById('setAuto').value==='true';
+  settings.useProxy=document.getElementById('setProxy').value==='true';
+  settings.rateMode=document.getElementById('setRateMode').value;
+  settings.maxConc=parseInt(document.getElementById('setMaxConc').value)||4;
+  settings.customProviders=document.getElementById('setCustomProviders').value;
+  settings.nsfwConsent=document.getElementById('setAge').value!=='true';
+  STORE.set('sv_settings',settings);
+  applySettings();
+  buildProviders(); renderProviders(); updateCategorySelect();
+  closeSettings(); toast('Settings saved','success');
+};
+document.getElementById('exportDataBtn').onclick=()=>{
+  const data={settings,favorites,images:currentImages};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download='sora-vault-export.json'; a.click(); URL.revokeObjectURL(u);
+};
+document.getElementById('importDataBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.settings) settings=Object.assign(settings,d.settings); if(d.favorites){ favorites=d.favorites; favSet.clear(); favorites.forEach(x=>favSet.add(x.id)); STORE.set('sv_favorites',favorites); } if(d.images) currentImages=d.images; STORE.set('sv_settings',settings); applySettings(); buildProviders(); renderProviders(); updateCategorySelect(); renderGrid(); document.getElementById('vaultCount').textContent=favorites.length; toast('Imported','success'); }catch{toast('Import failed','error')} }; r.readAsText(f);
+};
+document.getElementById('clearDataBtn').onclick=()=>{ if(!confirm('Clear all vault data?')) return; STORE.del('sv_favorites'); STORE.del('sv_settings'); STORE.del('sv_images'); favorites=[]; favSet.clear(); currentImages=[]; renderGrid(); document.getElementById('vaultCount').textContent=0; toast('Cleared'); };
 
-        if (imageUrl) {
-          imageContainer.innerHTML = `
-            <img id="waifuImage" src="${imageUrl}" alt="Neon waifu image: ${imageAlt}">
-          `;
+/* ---------- Pulse toggle ---------- */
+document.getElementById('pulseToggleBtn').onclick=()=>{
+  const p=document.getElementById('pulsePanel'); p.style.display = p.style.display==='none'?'flex':'none';
+};
 
-          // Update Favicon
-          updateFavicon(imageUrl);
+/* ---------- Dashboard toggle ---------- */
+document.getElementById('dashboardBtn').onclick=openDashboard;
+document.getElementById('dashCloseBtn').onclick=closeDashboard;
+document.getElementById('dashboardBackdrop').addEventListener('click',e=>{if(e.target.id==='dashboardBackdrop')closeDashboard()});
+document.getElementById('dashRefreshBtn').onclick=renderDashboard;
 
-          downloadBtn.style.display = 'inline-block';
+/* ---------- Vault view ---------- */
+function setView(mode){
+  viewMode=mode;
+  document.getElementById('viewAllChip').classList.toggle('active',mode==='all');
+  document.getElementById('viewVaultChip').classList.toggle('active',mode==='vault');
+  renderGrid();
+}
+document.getElementById('viewAllChip').onclick=()=>setView('all');
+document.getElementById('viewVaultChip').onclick=()=>setView('vault');
+document.getElementById('viewVaultBtn').onclick=()=>setView(viewMode==='vault'?'all':'vault');
 
-          if (selectedDatabase === 'waifuim') {
-            tagCloud.innerHTML = data.images[0].tags.map(tag =>
-              `<span class="tag">${tag.name}</span>`
-            ).join('');
-          } else {
-            tagCloud.innerHTML = `<span class="tag">${category}</span>`;
-          }
-        } else {
-          imageContainer.innerHTML = '<p>Failed to load waifu image. Please try again or adjust your options.</p>';
-          tagCloud.innerHTML = '';
-          downloadBtn.style.display = 'none';
-        }
-      } catch (error) {
-        console.error('Error:', error);
-        imageContainer.innerHTML = '<p>An error occurred. Please try again later.</p>';
-        tagCloud.innerHTML = '';
-        downloadBtn.style.display = 'none';
-      }
-    }
+/* ---------- Age gate ---------- */
+function ageCheck(){
+  if(settings.nsfwConsent) return;
+  // show gate only when user toggles nsfw
+}
+document.getElementById('nsfwToggle').addEventListener('change',e=>{
+  if(e.target.checked && !settings.nsfwConsent){
+    document.getElementById('ageGate').classList.add('open');
+  }
+});
+document.getElementById('ageYes').onclick=()=>{ settings.nsfwConsent=true; STORE.set('sv_settings',settings); document.getElementById('ageGate').classList.remove('open'); };
+document.getElementById('ageNo').onclick=()=>{ document.getElementById('nsfwToggle').checked=false; document.getElementById('ageGate').classList.remove('open'); };
 
-    async function downloadWaifu() {
-      const waifuImage = document.getElementById('waifuImage');
-      if (!waifuImage) return;
+/* ---------- Events ---------- */
+document.getElementById('generateBtn').onclick=generate;
+document.getElementById('loadMoreBtn').onclick=generate;
+document.getElementById('categorySelect').onchange=e=>{ selectedCategory=e.target.value; };
+document.getElementById('layoutSelect').onchange=e=>{ settings.layout=e.target.value; STORE.set('sv_settings',settings); applySettings(); };
+document.getElementById('sortSelect').onchange=()=>{ shuffledOrder=null; renderGrid(); };
+document.getElementById('searchInput').addEventListener('keydown',e=>{ if(e.key==='Enter') generate(); });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ closeLightbox(); closeDashboard(); }
+  if(document.getElementById('lightboxBackdrop').classList.contains('open')){
+    if(e.key==='ArrowLeft') document.getElementById('lbPrev').click();
+    if(e.key==='ArrowRight') document.getElementById('lbNext').click();
+  }
+});
 
-      try {
-        const response = await fetch(waifuImage.src);
-        const blob = await response.blob();
+/* ---------- Quick tags ---------- */
+const QUICK = ['waifu','neko','catgirl','foxgirl','maid','uniform','Genshin Impact','Vocaloid','naruto','demon-slayer'];
+function renderQuickTags(){
+  const c=document.getElementById('quickTags'); c.innerHTML='';
+  QUICK.forEach(t=>{ const ch=document.createElement('div'); ch.className='chip'; ch.textContent=t; ch.onclick=()=>{ document.getElementById('searchInput').value=t; generate(); }; c.appendChild(ch); });
+}
 
-        const downloadUrl = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-
-        const fileExtension = blob.type.split('/')[1];
-        const filename = `waifu-${Date.now()}.${fileExtension}`;
-
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-
-        window.URL.revokeObjectURL(downloadUrl);
-        document.body.removeChild(a);
-      } catch (error) {
-        console.error('Download failed:', error);
-        alert('Failed to download image. Please try again.');
-      }
-    }
-
-    function updateFavicon(imageUrl) {
-      let link = document.querySelector("link[rel*='icon']") || document.createElement('link');
-      link.type = 'image/x-icon';
-      link.rel = 'shortcut icon';
-      link.href = imageUrl;
-      document.getElementsByTagName('head')[0].appendChild(link);
-    }
-  </script>
+/* ---------- Init ---------- */
+function init(){
+  applySettings();
+  buildProviders();
+  renderProviders();
+  updateCategorySelect();
+  renderQuickTags();
+  document.getElementById('vaultCount').textContent=favorites.length;
+  renderGrid();
+  renderPulse();
+  if(settings.autoLoad) generate();
+}
+init();
+</script>
 </body>
-
 </html>
