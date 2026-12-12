@@ -26,6 +26,7 @@ Sora Vault collects anime images from many public providers in one place. It let
 - **Dashboard** — Totals, provider status, request/error counts, and rate-limit bars.
 - **Settings** — Theme (dark/light), auto-load, proxy fallback, rate-limit mode, max concurrency, custom provider JSON, age consent, plus import/export/clear data.
 - **Responsive** — Works on mobile, tablet, and desktop.
+- **Installable PWA** — Manifest + service worker cache the app shell and images for offline use; add to home screen.
 
 ## How it works
 
