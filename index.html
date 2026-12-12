@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sora Vault — Anime Image Vault</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#8b5cff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sora Vault">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -208,6 +216,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
       <button class="btn ghost" id="viewVaultBtn">Vault <span id="vaultCount">0</span></button>
       <button class="btn ghost" id="pulseToggleBtn">Pulse</button>
       <button class="btn ghost" id="dashboardBtn">Dashboard</button>
+      <button class="btn ghost" id="installBtn" style="display:none">⬇ Install</button>
       <button class="btn" id="settingsBtn">⚙ Settings</button>
     </div>
   </header>
@@ -1191,6 +1200,34 @@ function init(){
   renderPulse();
   if(settings.autoLoad) generate();
 }
+/* ---------- PWA ---------- */
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = '';
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'none';
+  toast('Sora Vault installed', 'success');
+});
+document.getElementById('installBtn').onclick = async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') toast('Installing…', 'success');
+  deferredInstallPrompt = null;
+  document.getElementById('installBtn').style.display = 'none';
+};
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
 init();
 </script>
 </body>
