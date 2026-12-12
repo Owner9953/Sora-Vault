@@ -126,6 +126,10 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .lightbox .info h2{margin:0 0 10px;font-size:1.15rem;font-weight:700}
 .lightbox .info .row{display:flex;gap:8px;margin:7px 0;font-size:.88rem;flex-wrap:wrap;align-items:center}
 .lightbox .info .label{color:var(--muted);min-width:70px;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px}
+.loading-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s}
+.loading-bar.active{opacity:1}
+.loading-bar span{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,var(--accent2),var(--accent),transparent);animation:loadbar 1.2s ease-in-out infinite}
+@keyframes loadbar{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
 .toast-container{position:fixed;top:88px;right:22px;z-index:200;display:flex;flex-direction:column;gap:10px}
 .toast{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;backdrop-filter:var(--glass);font-size:.88rem;animation:slidein .35s cubic-bezier(.2,.8,.2,1);max-width:340px;box-shadow:var(--shadow)}
 .toast.success{border-color:var(--good);box-shadow:0 8px 24px rgba(52,211,153,.2)}
@@ -356,6 +360,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
   </div>
 </div>
 
+<div class="loading-bar" id="loadingBar"><span></span></div>
 <div class="toast-container" id="toasts"></div>
 
 <script>
@@ -923,7 +928,7 @@ document.getElementById('lbOpenFull').onclick=()=>{ const list=displayImages.len
 /* ---------- Generation ---------- */
 async function generate(){
   if(loading) return;
-  loading=true; renderGrid(); updateStatus('Generating...');
+  loading=true; document.getElementById('loadingBar').classList.add('active'); renderGrid(); updateStatus('Generating...');
   const opts = {
     category: document.getElementById('categorySelect').value,
     count: parseInt(document.getElementById('countInput').value)||12,
@@ -973,6 +978,7 @@ async function generate(){
     filtered.forEach(img=>{ if(!seen.has(img.url)){ seen.add(img.url); currentImages.push(img); added++; } });
   }
   loading=false;
+  document.getElementById('loadingBar').classList.remove('active');
   shuffledOrder = null;
   renderGrid();
   updateStatus(`+${added} images · ${currentImages.length} total`);
@@ -1148,6 +1154,7 @@ document.getElementById('searchInput').addEventListener('input',()=>{ clearTimeo
 document.getElementById('searchClear').onclick=()=>{ document.getElementById('searchInput').value=''; shuffledOrder=null; renderGrid(); };
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeLightbox(); closeDashboard(); }
+  if(e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); document.getElementById('searchInput').focus(); }
   if(document.getElementById('lightboxBackdrop').classList.contains('open')){
     if(e.key==='ArrowLeft') document.getElementById('lbPrev').click();
     if(e.key==='ArrowRight') document.getElementById('lbNext').click();
