@@ -790,7 +790,7 @@ function makeCard(img, isVault, idx){
   if(img.width && img.height) card.style.aspectRatio = `${img.width}/${img.height}`; else card.style.aspectRatio = '16/9';
   const fav = favSet.has(img.id);
   card.innerHTML = `
-    <img loading="lazy" decoding="async" src="${img.url}" alt="${(img.tags||[]).join(' ')}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22300%22><rect width=%22200%22 height=%22300%22 fill=%22%231a1d3a%22/><text x=%22100%22 y=%22150%22 fill=%22%239aa3d6%22 text-anchor=%22middle%22>⚠</text></svg>'">
+    <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${img.url}" alt="${(img.tags||[]).join(' ')}" style="opacity:0;transition:opacity .35s ease">
     <div class="provider-badge">${escapeHtml(providerName(img.provider))}</div>
     <div class="size-badge" title="Original size">${img.width&&img.height?`${img.width}×${img.height}`:'?'}</div>
     <div class="actions">
@@ -818,34 +818,29 @@ function makeCard(img, isVault, idx){
       badge.title = 'Dimension unknown';
     }
   };
-  const ensureDims = () => {
-    if(img.width && img.height){ applyDims(); return; }
-    if(imgEl.complete && imgEl.naturalWidth && imgEl.naturalHeight){
-      img.width = imgEl.naturalWidth; img.height = imgEl.naturalHeight; applyDims(); return;
-    }
-    // probe image eagerly to get dimensions even when lazy-loaded card hasn't loaded
-    const probe = new Image();
-    probe.onload = () => {
-      if(probe.naturalWidth && probe.naturalHeight){
-        img.width = probe.naturalWidth; img.height = probe.naturalHeight;
-        applyDims();
-      } else {
-        applyDims();
-      }
-    };
-    probe.onerror = () => { applyDims(); };
-    probe.src = img.url;
-  };
+  let retried = false;
   imgEl.addEventListener('load', () => {
-    // ignore the fallback placeholder svg so failed images keep '?' badge
     if(imgEl.src && imgEl.src.startsWith('data:image/svg+xml')){ applyDims(); return; }
     if((!img.width || !img.height) && imgEl.naturalWidth && imgEl.naturalHeight){
       img.width = imgEl.naturalWidth; img.height = imgEl.naturalHeight;
+      scheduleSaveImages();
     }
     applyDims();
+    imgEl.style.opacity = '1';
   });
-  imgEl.addEventListener('error', () => { applyDims(); });
-  if(imgEl.complete && imgEl.naturalWidth) ensureDims(); else ensureDims();
+  imgEl.addEventListener('error', () => {
+    // retry via proxy once for cross-origin/blocked images
+    if(!retried && !imgEl.src.startsWith('https://proxy.cors.dev/')){
+      retried = true;
+      imgEl.src = `https://proxy.cors.dev/${img.url}`;
+      return;
+    }
+    // fallback placeholder
+    imgEl.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='300'%3E%3Crect width='200' height='300' fill='%231a1d3a'/%3E%3Ctext x='100' y='150' fill='%239aa3d6' text-anchor='middle'%3E%E2%9A%A0%3C/text%3E%3C/svg%3E";
+    applyDims();
+  });
+  // if dimensions already known (cache), apply immediately
+  if(img.width && img.height) applyDims();
   return card;
 }
 
@@ -898,6 +893,7 @@ function openLightbox(i){
   spinner.style.display='flex';
   lbImg.style.opacity='0';
   lbImg.crossOrigin = 'anonymous';
+  lbImg.referrerPolicy = 'no-referrer';
   const fullSrc = img.fullUrl || img.url;
   const proxied = `https://proxy.cors.dev/${fullSrc}`;
   const candidates = (img.provider==='zerochan') ? [proxied, fullSrc] : [fullSrc, proxied];
