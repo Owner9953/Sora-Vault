@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Sora Vault">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js" defer></script>
+<script src="https://unpkg.com/imagesloaded@5/imagesloaded.pkgd.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -89,7 +91,9 @@ select,input[type="checkbox"],input[type="number"],input[type="text"],textarea{b
 select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,255,.15)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid.masonry{column-count:4;column-gap:16px;display:block}
+.grid.masonry.mason-ready{column-count:auto;position:relative}
 .grid.masonry .imgcard{break-inside:avoid;margin-bottom:16px;display:inline-block;width:100%;animation:fadeUp .45s ease both}
+.grid.masonry.mason-ready .imgcard{display:block;margin-bottom:0}
 .grid.masonry .imgcard img{height:auto;object-fit:cover;background:rgba(0,0,0,.25)}
 .grid.masonry .skeleton{display:inline-block;width:100%;margin-bottom:16px;break-inside:avoid}
 .imgcard{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--border);cursor:pointer;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;aspect-ratio:16/9;content-visibility:auto;contain:layout style paint}
@@ -689,15 +693,39 @@ let lightboxIndex = -1;
 let loading = false;
 let waveBars = Array.from({length:24},()=>Math.random()*0.3+0.1);
 
-/* ---------- Image cache (localStorage) ---------- */
-function saveImages(){
-  try { STORE.set('sv_images', currentImages.slice(-200)); } catch(e){}
-}
+/* ---------- Image cache (IndexedDB) ---------- */
+const IDB_NAME='sora-vault', IDB_STORE='images', IDB_VERSION=1;
+function openImageDB(){ return new Promise((res,rej)=>{ const r=indexedDB.open(IDB_NAME,IDB_VERSION); r.onupgradeneeded=()=>{ try{ r.result.createObjectStore(IDB_STORE,{keyPath:'_key'}); }catch(e){} }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbGetImages(){ try{ const db=await openImageDB(); return await new Promise((res,rej)=>{ const tx=db.transaction(IDB_STORE,'readonly'); const r=tx.objectStore(IDB_STORE).get('images'); r.onsuccess=()=>res(r.result&&r.result.data?r.result.data:[]); r.onerror=()=>rej(r.error); }); }catch(e){ return STORE.get('sv_images',[])||[]; } }
+async function idbSetImages(images){ try{ const db=await openImageDB(); await new Promise((res,rej)=>{ const tx=db.transaction(IDB_STORE,'readwrite'); tx.objectStore(IDB_STORE).put({_key:'images', data: images.slice(-300)}); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }catch(e){ try{ STORE.set('sv_images', images.slice(-200)); }catch(e2){} } }
+function saveImages(){ idbSetImages(currentImages); }
 let saveImagesTimer = null;
 function scheduleSaveImages(){
   clearTimeout(saveImagesTimer);
   saveImagesTimer = setTimeout(saveImages, 600);
 }
+
+/* ---------- Masonry layout ---------- */
+let msnry = null;
+let masonryTimer = null;
+function scheduleMasonry(){
+  clearTimeout(masonryTimer);
+  masonryTimer = setTimeout(initMasonry, 120);
+}
+function initMasonry(){
+  const grid = document.getElementById('grid');
+  if(!grid || !grid.classList.contains('masonry')) return;
+  if(typeof Masonry === 'undefined' || typeof imagesLoaded === 'undefined'){
+    // libraries not loaded yet; retry
+    setTimeout(initMasonry, 200);
+    return;
+  }
+  if(msnry){ try { msnry.destroy(); } catch(e){} msnry = null; }
+  grid.classList.add('mason-ready');
+  msnry = new Masonry(grid, { itemSelector: '.imgcard, .skeleton', columnWidth: 220, gutter: 16, fitWidth: false, transitionDuration: '0.3s' });
+  imagesLoaded(grid, function(){ if(msnry) msnry.layout(); });
+}
+window.addEventListener('resize', () => { if(msnry) msnry.layout(); });
 
 /* ---------- Render providers ---------- */
 function renderProviders(){
@@ -765,6 +793,7 @@ function getSortedImages(list){
 /* ---------- Render grid ---------- */
 function renderGrid(){
   const grid = document.getElementById('grid');
+  grid.className = (viewMode==='vault') ? 'grid' : 'grid masonry';
   if(viewMode==='vault'){
     grid.innerHTML='';
     if(!favorites.length){ grid.innerHTML='<div class="empty"><div class="big">💎</div><p>Your vault is empty. Favorite images to save them here.</p></div>'; displayImages=[]; return; }
@@ -790,6 +819,7 @@ function renderGrid(){
   sorted.forEach((img,i)=> grid.appendChild(makeCard(img,false,i)));
   if(loading){ for(let i=0;i<6;i++){const s=document.createElement('div');s.className='skeleton';grid.appendChild(s);} }
   updateStatus(`${sorted.length} shown · ${currentImages.length} total`);
+  scheduleMasonry();
 }
 
 function makeCard(img, isVault, idx){
@@ -1123,7 +1153,7 @@ document.getElementById('importFile').onchange=(e)=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(d.settings) settings=Object.assign(settings,d.settings); if(d.favorites){ favorites=d.favorites; favSet.clear(); favorites.forEach(x=>favSet.add(x.id)); STORE.set('sv_favorites',favorites); } if(d.images) currentImages=d.images; STORE.set('sv_settings',settings); applySettings(); buildProviders(); renderProviders(); updateCategorySelect(); renderGrid(); document.getElementById('vaultCount').textContent=favorites.length; toast('Imported','success'); }catch{toast('Import failed','error')} }; r.readAsText(f);
 };
-document.getElementById('clearDataBtn').onclick=()=>{ if(!confirm('Clear all vault data?')) return; STORE.del('sv_favorites'); STORE.del('sv_settings'); STORE.del('sv_images'); favorites=[]; favSet.clear(); currentImages=[]; renderGrid(); document.getElementById('vaultCount').textContent=0; toast('Cleared'); };
+document.getElementById('clearDataBtn').onclick=()=>{ if(!confirm('Clear all vault data?')) return; STORE.del('sv_favorites'); STORE.del('sv_settings'); STORE.del('sv_images'); try{ indexedDB.deleteDatabase('sora-vault'); }catch(e){} favorites=[]; favSet.clear(); currentImages=[]; renderGrid(); document.getElementById('vaultCount').textContent=0; toast('Cleared'); };
 
 /* ---------- Pulse toggle ---------- */
 document.getElementById('pulseToggleBtn').onclick=()=>{
@@ -1186,7 +1216,7 @@ function renderQuickTags(){
 }
 
 /* ---------- Init ---------- */
-function init(){
+async function init(){
   applySettings();
   buildProviders();
   renderProviders();
@@ -1194,7 +1224,7 @@ function init(){
   renderQuickTags();
   document.getElementById('vaultCount').textContent=favorites.length;
   // restore cached image metadata/dimensions for instant repeat visits
-  const cached = STORE.get('sv_images', []);
+  const cached = await idbGetImages();
   if(Array.isArray(cached) && cached.length){ currentImages = cached; }
   renderGrid();
   renderPulse();
