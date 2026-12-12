@@ -81,9 +81,9 @@ select,input[type="checkbox"],input[type="number"],input[type="text"],textarea{b
 select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,255,.15)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid.dynamic{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
-.grid.dynamic .imgcard{aspect-ratio:auto;min-height:120px}
+.grid.dynamic .imgcard{aspect-ratio:auto;min-height:120px;min-width:0}
 .grid.dynamic .imgcard img{height:auto;min-height:120px;object-fit:contain;background:rgba(0,0,0,.35)}
-.imgcard{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--border);cursor:pointer;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;aspect-ratio:3/4;content-visibility:auto;contain:layout style paint}
+.imgcard{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--border);cursor:pointer;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;aspect-ratio:16/9;content-visibility:auto;contain:layout style paint}
 @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 .imgcard:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 18px 40px rgba(139,92,255,.35),0 0 0 1px rgba(139,92,255,.4)}
 .imgcard img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
@@ -527,10 +527,19 @@ async function fetchZerochan(prov, opts){
       obj = JSON.parse(txt);
     }
     const items = (obj && obj.items) || [];
-    return items.map(r=>normalize({
-      id:r.id, url: r.thumbnail || r.medium || r.large || r.full, fullUrl: r.full || r.large || r.medium || r.thumbnail, provider:prov.id,
-      tags:[r.tag].filter(Boolean), source:r.source, width: parseInt(r.width)||null, height: parseInt(r.height)||null, animated:false
+    const tagToName = (t)=> (t||'').trim().replace(/\s+/g,'.') || 'unknown';
+    const resolveFull = (r) => fetch(`https://proxy.cors.dev/https://www.zerochan.net/${r.id}`).then(resp=>resp.text()).then(html=>{
+      const m = html.match(/fullsizeUrl\s*=\s*'([^']+)'/);
+      return m ? m[1] : `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`;
+    }).catch(()=> `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`);
+    const mapped = await Promise.all(items.map(async r => {
+      const fullUrl = await resolveFull(r);
+      return normalize({
+        id:r.id, url: r.thumbnail || r.medium || r.large || r.full, fullUrl: fullUrl, provider:prov.id,
+        tags:[r.tag].filter(Boolean), source:r.source, width: parseInt(r.width)||null, height: parseInt(r.height)||null, animated:false
+      });
     }));
+    return mapped;
   } catch(e){
     prov.stats.err++;
     throw e;
@@ -750,7 +759,7 @@ function makeCard(img, isVault, idx){
   card.innerHTML = `
     <img loading="lazy" decoding="async" src="${img.url}" alt="${(img.tags||[]).join(' ')}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22300%22><rect width=%22200%22 height=%22300%22 fill=%22%231a1d3a%22/><text x=%22100%22 y=%22150%22 fill=%22%239aa3d6%22 text-anchor=%22middle%22>⚠</text></svg>'">
     <div class="provider-badge">${escapeHtml(providerName(img.provider))}</div>
-    ${img.width&&img.height?`<div class="size-badge">${img.width}×${img.height}</div>`:''}
+    <div class="size-badge" title="Original size">${img.width&&img.height?`${img.width}×${img.height}`:'?'}</div>
     <div class="actions">
       <div class="iconbtn favbtn" title="Favorite">${fav?'❤':'♡'}</div>
       <div class="iconbtn dlbtn" title="Download">⬇</div>
@@ -764,10 +773,14 @@ function makeCard(img, isVault, idx){
   // derive dimensions for providers that don't return them
   const imgEl = card.querySelector('img');
   const applyDims = () => {
+    let badge = card.querySelector('.size-badge');
+    if(!badge){ badge = document.createElement('div'); badge.className = 'size-badge'; card.appendChild(badge); }
     if(img.width && img.height){
-      let badge = card.querySelector('.size-badge');
-      if(!badge){ badge = document.createElement('div'); badge.className = 'size-badge'; card.appendChild(badge); }
       badge.textContent = `${img.width}×${img.height}`;
+      badge.title = 'Original size';
+    } else {
+      badge.textContent = '?';
+      badge.title = 'Dimension unknown';
     }
   };
   const ensureDims = () => {
@@ -781,16 +794,22 @@ function makeCard(img, isVault, idx){
       if(probe.naturalWidth && probe.naturalHeight){
         img.width = probe.naturalWidth; img.height = probe.naturalHeight;
         applyDims();
+      } else {
+        applyDims();
       }
     };
+    probe.onerror = () => { applyDims(); };
     probe.src = img.url;
   };
   imgEl.addEventListener('load', () => {
+    // ignore the fallback placeholder svg so failed images keep '?' badge
+    if(imgEl.src && imgEl.src.startsWith('data:image/svg+xml')){ applyDims(); return; }
     if((!img.width || !img.height) && imgEl.naturalWidth && imgEl.naturalHeight){
       img.width = imgEl.naturalWidth; img.height = imgEl.naturalHeight;
     }
     applyDims();
   });
+  imgEl.addEventListener('error', () => { applyDims(); });
   if(imgEl.complete && imgEl.naturalWidth) ensureDims(); else ensureDims();
   return card;
 }
@@ -810,15 +829,24 @@ function isFav(id){ return favSet.has(id); }
 
 /* ---------- Download ---------- */
 async function downloadImg(img){
+  const url = img.fullUrl || img.url;
   try{
-    const r = await fetch(img.fullUrl||img.url, {mode:'cors'});
+    const r = await fetch(`https://proxy.cors.dev/${url}`, {mode:'cors'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
     const b = await r.blob();
     const u = URL.createObjectURL(b);
     const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
     toast('Downloaded','success');
   }catch(e){
-    const a=document.createElement('a'); a.href=img.fullUrl||img.url; a.download=`sora-${img.id}.jpg`; a.target='_blank'; document.body.appendChild(a); a.click(); a.remove();
-    toast('Opened image (CORS blocked direct download)');
+    try{
+      const r = await fetch(url, {mode:'cors'});
+      const b = await r.blob();
+      const u = URL.createObjectURL(b);
+      const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+      toast('Downloaded','success');
+    }catch(e2){
+      toast('Download failed (CORS blocked)','error');
+    }
   }
 }
 
@@ -829,13 +857,20 @@ function openLightbox(i){
   lightboxIndex=i;
   const img=list[i];
   const lbImg = document.getElementById('lbImg');
+  lbImg.crossOrigin = 'anonymous';
+  const fullSrc = img.fullUrl || img.url;
+  const proxied = `https://proxy.cors.dev/${fullSrc}`;
+  let triedProxy = false;
   lbImg.onload = () => {
     if((!img.width || !img.height) && lbImg.naturalWidth && lbImg.naturalHeight){
       img.width = lbImg.naturalWidth; img.height = lbImg.naturalHeight;
       document.getElementById('lbSize').textContent = `${img.width}×${img.height}`;
     }
   };
-  lbImg.src=img.fullUrl||img.url;
+  lbImg.onerror = () => {
+    if(!triedProxy){ triedProxy = true; lbImg.src = proxied; }
+  };
+  lbImg.src = (img.provider === 'zerochan') ? proxied : fullSrc;
   document.getElementById('lbTitle').textContent=(img.tags&&img.tags[0])||'Image';
   document.getElementById('lbProvider').textContent=providerName(img.provider);
   document.getElementById('lbTags').textContent=(img.tags||[]).join(', ')||'—';
