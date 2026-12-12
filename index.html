@@ -526,8 +526,11 @@ function fetchPicre(prov, opts){
 
 async function fetchZerochan(prov, opts){
   const limit = Math.min(20, opts.count||12);
-  const tag = opts.category ? opts.category.replace(/ /g,'+') : '';
-  const base = tag ? `https://www.zerochan.net/${tag}?json` : 'https://www.zerochan.net/?json';
+  // Zerochan's root JSON endpoint is unreliable; fall back to a random category when none given
+  let cat = opts.category;
+  if(!cat){ const cats = (prov.categories && prov.categories.image) || []; cat = cats.length ? cats[Math.floor(Math.random()*cats.length)] : 'Hatsune+Miku'; }
+  const tag = String(cat).replace(/ /g,'+');
+  const base = `https://www.zerochan.net/${tag}?json`;
   const url = `${base}&l=${limit}`;
   await (prov.rl && prov.rl.acquire());
   prov.stats.req++;
@@ -535,6 +538,8 @@ async function fetchZerochan(prov, opts){
     const r = await fetch(`https://proxy.cors.dev/${url}`);
     if(r.status===429){ prov.rl && prov.rl.markLimited(parseInt(r.headers.get('Retry-After')||'60')*1000); throw new Error('429'); }
     const txt = await r.text();
+    // Zerochan/proxy sometimes returns HTTP 500 while still delivering valid JSON
+    if(!r.ok && !txt.includes('{')) throw new Error('HTTP '+r.status);
     const start = txt.indexOf('{', txt.indexOf('{')+1);
     let obj = null;
     if(start>=0){
@@ -551,10 +556,17 @@ async function fetchZerochan(prov, opts){
     }
     const items = (obj && obj.items) || [];
     const tagToName = (t)=> (t||'').trim().replace(/\s+/g,'.') || 'unknown';
-    const resolveFull = (r) => fetch(`https://proxy.cors.dev/https://www.zerochan.net/${r.id}`).then(resp=>resp.text()).then(html=>{
-      const m = html.match(/fullsizeUrl\s*=\s*'([^']+)'/);
-      return m ? m[1] : `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`;
-    }).catch(()=> `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`);
+    const fullCache = (()=>{ try { return JSON.parse(localStorage.getItem('sv_zerochan_full')||'{}'); } catch { return {}; } })();
+    const saveFullCache = (id,url)=>{ fullCache[id]=url; try { localStorage.setItem('sv_zerochan_full', JSON.stringify(fullCache)); } catch {} };
+    const resolveFull = (r) => {
+      if(fullCache[r.id]) return Promise.resolve(fullCache[r.id]);
+      return fetch(`https://proxy.cors.dev/https://www.zerochan.net/${r.id}`).then(resp=>resp.text()).then(html=>{
+        const m = html.match(/fullsizeUrl\s*=\s*'([^']+)'/);
+        const url = m ? m[1] : `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`;
+        saveFullCache(r.id,url);
+        return url;
+      }).catch(()=> { const url = `https://static.zerochan.net/${tagToName(r.tag)}.full.${r.id}.jpg`; saveFullCache(r.id,url); return url; });
+    };
     const mapped = await Promise.all(items.map(async r => {
       const fullUrl = await resolveFull(r);
       return normalize({
@@ -878,8 +890,8 @@ function makeCard(img, isVault, idx){
     imgEl.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='300'%3E%3Crect width='200' height='300' fill='%231a1d3a'/%3E%3Ctext x='100' y='150' fill='%239aa3d6' text-anchor='middle'%3E%E2%9A%A0%3C/text%3E%3C/svg%3E";
     applyDims();
   });
-  // if dimensions already known (cache), apply immediately
-  if(img.width && img.height) applyDims();
+  // apply badge/aspect ratio immediately (handles known and unknown states)
+  applyDims();
   return card;
 }
 
@@ -899,22 +911,27 @@ function isFav(id){ return favSet.has(id); }
 /* ---------- Download ---------- */
 async function downloadImg(img){
   const url = img.fullUrl || img.url;
+  const ext = (url.match(/\.(png|jpe?g|gif|webp|avif)(\?|$)/i)||[])[1] || 'jpg';
+  const filename = `sora-${img.id}.${ext.toLowerCase()==='jpeg'?'jpg':ext.toLowerCase()}`;
+  const saveBlob = (b) => {
+    const type = b.type || 'image/jpeg';
+    const u = URL.createObjectURL(new Blob([b], {type}));
+    const a = document.createElement('a'); a.href=u; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    toast('Downloaded','success');
+  };
   try{
     const r = await fetch(`https://proxy.cors.dev/${url}`, {mode:'cors'});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    const b = await r.blob();
-    const u = URL.createObjectURL(b);
-    const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
-    toast('Downloaded','success');
+    saveBlob(await r.blob());
   }catch(e){
     try{
       const r = await fetch(url, {mode:'cors'});
-      const b = await r.blob();
-      const u = URL.createObjectURL(b);
-      const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
-      toast('Downloaded','success');
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      saveBlob(await r.blob());
     }catch(e2){
-      toast('Download failed (CORS blocked)','error');
+      // last resort: open in new tab
+      try { window.open(url, '_blank'); toast('Opened image in new tab'); }
+      catch { toast('Download failed (CORS blocked)','error'); }
     }
   }
 }
@@ -946,7 +963,16 @@ function openLightbox(i){
     if((!img.width || !img.height) && lbImg.naturalWidth && lbImg.naturalHeight){
       img.width = lbImg.naturalWidth; img.height = lbImg.naturalHeight;
       document.getElementById('lbSize').textContent = `${img.width}×${img.height}`;
+      scheduleSaveImages();
     }
+    // preload neighbours for instant navigation
+    const list2 = displayImages.length? displayImages : (viewMode==='vault'? favorites : currentImages);
+    [lightboxIndex-1, lightboxIndex+1].forEach(k=>{
+      const it = list2[(k+list2.length)%list2.length];
+      if(!it) return;
+      const u = it.fullUrl || it.url;
+      const i = new Image(); i.crossOrigin='anonymous'; i.src = u.startsWith('https://proxy.cors.dev/')?u:`https://proxy.cors.dev/${u}`;
+    });
   };
   lbImg.onerror = () => { tryLoad(); };
   tryLoad();
@@ -1205,6 +1231,9 @@ document.addEventListener('keydown',e=>{
   if(document.getElementById('lightboxBackdrop').classList.contains('open')){
     if(e.key==='ArrowLeft') document.getElementById('lbPrev').click();
     if(e.key==='ArrowRight') document.getElementById('lbNext').click();
+    if(e.key==='f' || e.key==='F') document.getElementById('lbFav').click();
+    if(e.key==='d' || e.key==='D') document.getElementById('lbDownload').click();
+    if(e.key==='o' || e.key==='O') document.getElementById('lbOpenFull').click();
   }
 });
 
@@ -1258,6 +1287,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+window.addEventListener('beforeunload', () => { try { if (saveImagesTimer) { clearTimeout(saveImagesTimer); saveImages(); } } catch (e) {} });
 init();
 </script>
 </body>

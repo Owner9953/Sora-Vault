@@ -53,13 +53,17 @@ The repository includes a GitHub Pages workflow in `.github/workflows/static.yml
 
 ## Storage
 
-Settings, favorites, and cached images are stored in the browser (`localStorage`). No backend is required.
+Settings and favorites are stored in the browser (`localStorage`); cached image metadata and dimensions are stored in IndexedDB (`sora-vault`), with a `localStorage` fallback. No backend is required.
 
 ## Project structure
 
 ```
 .
 ├── index.html          # The whole app (HTML, CSS, JS)
+├── manifest.json       # PWA manifest
+├── sw.js               # Service worker (app shell + image cache)
+├── icon.svg            # App icon (SVG)
+├── icon-512.jpg        # App icon (512x512)
 ├── README.md
 ├── LICENSE
 ├── .gitignore
