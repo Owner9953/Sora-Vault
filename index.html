@@ -624,24 +624,9 @@ function scheduleSaveImages(){
 /* ---------- Masonry layout ---------- */
 let msnry = null;
 let masonryTimer = null;
-function scheduleMasonry(){
-  clearTimeout(masonryTimer);
-  masonryTimer = setTimeout(initMasonry, 120);
-}
-function initMasonry(){
-  const grid = document.getElementById('grid');
-  if(!grid || !grid.classList.contains('masonry')) return;
-  if(typeof Masonry === 'undefined' || typeof imagesLoaded === 'undefined'){
-    // libraries not loaded yet; retry
-    setTimeout(initMasonry, 200);
-    return;
-  }
-  if(msnry){ try { msnry.destroy(); } catch(e){} msnry = null; }
-  grid.classList.add('mason-ready');
-  msnry = new Masonry(grid, { itemSelector: '.imgcard, .skeleton', columnWidth: 220, gutter: 16, fitWidth: false, transitionDuration: '0.3s' });
-  imagesLoaded(grid, function(){ if(msnry) msnry.layout(); });
-}
-window.addEventListener('resize', () => { if(msnry) msnry.layout(); });
+function scheduleMasonry(){ /* CSS columns handle masonry now */ }
+function initMasonry(){ /* no-op: CSS columns */ }
+window.addEventListener('resize', () => {});
 
 /* ---------- Render providers ---------- */
 function renderProviders(){
