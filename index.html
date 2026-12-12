@@ -81,6 +81,8 @@ select,input[type="checkbox"],input[type="number"],input[type="text"],textarea{b
 select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,255,.15)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .grid.dynamic{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.grid.dynamic .imgcard{aspect-ratio:auto;min-height:120px}
+.grid.dynamic .imgcard img{height:auto;min-height:120px;object-fit:contain;background:rgba(0,0,0,.35)}
 .imgcard{position:relative;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--border);cursor:pointer;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;aspect-ratio:3/4;content-visibility:auto;contain:layout style paint}
 @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 .imgcard:hover{transform:translateY(-6px) scale(1.01);box-shadow:0 18px 40px rgba(139,92,255,.35),0 0 0 1px rgba(139,92,255,.4)}
@@ -95,6 +97,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .iconbtn{width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.95rem;transition:all .2s}
 .iconbtn:hover{background:var(--accent);transform:scale(1.12);border-color:transparent}
 .imgcard .provider-badge{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px;font-size:.66rem;font-weight:600;color:#fff;border:1px solid rgba(255,255,255,.18);letter-spacing:.3px}
+.imgcard .size-badge{position:absolute;bottom:10px;left:10px;background:rgba(0,0,0,.65);padding:4px 9px;border-radius:8px;font-size:.66rem;font-weight:600;color:#fff;border:1px solid rgba(255,255,255,.18);letter-spacing:.3px;z-index:2;backdrop-filter:blur(6px)}
 .skeleton{background:linear-gradient(90deg,var(--panel),var(--panel2),var(--panel));background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:16px;aspect-ratio:3/4}
 @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .empty{grid-column:1/-1;text-align:center;padding:80px 20px;color:var(--muted)}
@@ -234,9 +237,6 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
             <option value="fav">Most favorited</option>
             <option value="random">Shuffle</option>
           </select>
-          <select id="layoutSelect">
-            <option value="dynamic">Dynamic</option>
-          </select>
           <div class="chip" id="viewAllChip">All</div>
           <div class="chip" id="viewVaultChip">Vault</div>
         </div>
@@ -285,9 +285,6 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
     <div class="settings-grid">
       <label>Theme
         <select id="setTheme"><option value="dark">Dark (Neon)</option><option value="light">Light</option></select>
-      </label>
-      <label>Grid layout
-        <select id="setLayout"><option value="dynamic">Dynamic</option></select>
       </label>
       <label>Auto-load on start
         <select id="setAuto"><option value="true">Yes</option><option value="false">No</option></select>
@@ -379,9 +376,8 @@ if(!['dynamic'].includes(settings.layout)) settings.layout='dynamic';
 function applySettings(){
   document.documentElement.setAttribute('data-theme', settings.theme);
   document.getElementById('grid').className='grid '+settings.layout;
-  $('layoutSelect').value=settings.layout;
+  const ls = document.getElementById('layoutSelect'); if(ls) ls.value=settings.layout;
   $('setTheme').value=settings.theme;
-  $('setLayout').value=settings.layout;
   $('setAuto').value=String(settings.autoLoad);
   $('setProxy').value=String(settings.useProxy);
   $('setRateMode').value=settings.rateMode;
@@ -532,7 +528,7 @@ async function fetchZerochan(prov, opts){
     }
     const items = (obj && obj.items) || [];
     return items.map(r=>normalize({
-      id:r.id, url: r.thumbnail || r.full || r.large || r.medium, provider:prov.id,
+      id:r.id, url: r.thumbnail || r.medium || r.large || r.full, fullUrl: r.full || r.large || r.medium || r.thumbnail, provider:prov.id,
       tags:[r.tag].filter(Boolean), source:r.source, width: parseInt(r.width)||null, height: parseInt(r.height)||null, animated:false
     }));
   } catch(e){
@@ -573,7 +569,7 @@ function fetchWaifuapi(prov, opts){
 
 function normalize(o){
   return {
-    id: o.id||uid(), url:o.url, provider:o.provider, tags:(o.tags||[]).filter(Boolean),
+    id: o.id||uid(), url:o.url, fullUrl: o.fullUrl || o.full || o.url, provider:o.provider, tags:(o.tags||[]).filter(Boolean),
     source:o.source||null, width:o.width||null, height:o.height||null,
     animated:!!o.animated, nsfw:!!o.nsfw, color:o.color||null, fav:false
   };
@@ -754,6 +750,7 @@ function makeCard(img, isVault, idx){
   card.innerHTML = `
     <img loading="lazy" decoding="async" src="${img.url}" alt="${(img.tags||[]).join(' ')}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22300%22><rect width=%22200%22 height=%22300%22 fill=%22%231a1d3a%22/><text x=%22100%22 y=%22150%22 fill=%22%239aa3d6%22 text-anchor=%22middle%22>⚠</text></svg>'">
     <div class="provider-badge">${escapeHtml(providerName(img.provider))}</div>
+    ${img.width&&img.height?`<div class="size-badge">${img.width}×${img.height}</div>`:''}
     <div class="actions">
       <div class="iconbtn favbtn" title="Favorite">${fav?'❤':'♡'}</div>
       <div class="iconbtn dlbtn" title="Download">⬇</div>
@@ -764,6 +761,37 @@ function makeCard(img, isVault, idx){
   card.querySelector('.dlbtn').onclick = (e)=>{ e.stopPropagation(); downloadImg(img); };
   card.querySelector('.openbtn').onclick = (e)=>{ e.stopPropagation(); openLightbox(idx); };
   card.onclick = ()=> openLightbox(idx);
+  // derive dimensions for providers that don't return them
+  const imgEl = card.querySelector('img');
+  const applyDims = () => {
+    if(img.width && img.height){
+      let badge = card.querySelector('.size-badge');
+      if(!badge){ badge = document.createElement('div'); badge.className = 'size-badge'; card.appendChild(badge); }
+      badge.textContent = `${img.width}×${img.height}`;
+    }
+  };
+  const ensureDims = () => {
+    if(img.width && img.height){ applyDims(); return; }
+    if(imgEl.complete && imgEl.naturalWidth && imgEl.naturalHeight){
+      img.width = imgEl.naturalWidth; img.height = imgEl.naturalHeight; applyDims(); return;
+    }
+    // probe image eagerly to get dimensions even when lazy-loaded card hasn't loaded
+    const probe = new Image();
+    probe.onload = () => {
+      if(probe.naturalWidth && probe.naturalHeight){
+        img.width = probe.naturalWidth; img.height = probe.naturalHeight;
+        applyDims();
+      }
+    };
+    probe.src = img.url;
+  };
+  imgEl.addEventListener('load', () => {
+    if((!img.width || !img.height) && imgEl.naturalWidth && imgEl.naturalHeight){
+      img.width = imgEl.naturalWidth; img.height = imgEl.naturalHeight;
+    }
+    applyDims();
+  });
+  if(imgEl.complete && imgEl.naturalWidth) ensureDims(); else ensureDims();
   return card;
 }
 
@@ -783,13 +811,13 @@ function isFav(id){ return favSet.has(id); }
 /* ---------- Download ---------- */
 async function downloadImg(img){
   try{
-    const r = await fetch(img.url, {mode:'cors'});
+    const r = await fetch(img.fullUrl||img.url, {mode:'cors'});
     const b = await r.blob();
     const u = URL.createObjectURL(b);
     const a = document.createElement('a'); a.href=u; a.download=`sora-${img.id}.jpg`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
     toast('Downloaded','success');
   }catch(e){
-    const a=document.createElement('a'); a.href=img.url; a.download=`sora-${img.id}.jpg`; a.target='_blank'; document.body.appendChild(a); a.click(); a.remove();
+    const a=document.createElement('a'); a.href=img.fullUrl||img.url; a.download=`sora-${img.id}.jpg`; a.target='_blank'; document.body.appendChild(a); a.click(); a.remove();
     toast('Opened image (CORS blocked direct download)');
   }
 }
@@ -800,7 +828,14 @@ function openLightbox(i){
   if(i<0||i>=list.length) return;
   lightboxIndex=i;
   const img=list[i];
-  document.getElementById('lbImg').src=img.url;
+  const lbImg = document.getElementById('lbImg');
+  lbImg.onload = () => {
+    if((!img.width || !img.height) && lbImg.naturalWidth && lbImg.naturalHeight){
+      img.width = lbImg.naturalWidth; img.height = lbImg.naturalHeight;
+      document.getElementById('lbSize').textContent = `${img.width}×${img.height}`;
+    }
+  };
+  lbImg.src=img.fullUrl||img.url;
   document.getElementById('lbTitle').textContent=(img.tags&&img.tags[0])||'Image';
   document.getElementById('lbProvider').textContent=providerName(img.provider);
   document.getElementById('lbTags').textContent=(img.tags||[]).join(', ')||'—';
@@ -976,7 +1011,7 @@ document.getElementById('closeSettingsBtn').onclick=closeSettings;
 document.getElementById('settingsBackdrop').addEventListener('click',e=>{if(e.target.id==='settingsBackdrop')closeSettings()});
 document.getElementById('saveSettingsBtn').onclick=()=>{
   settings.theme=document.getElementById('setTheme').value;
-  settings.layout=document.getElementById('setLayout').value;
+  settings.layout='dynamic';
   settings.autoLoad=document.getElementById('setAuto').value==='true';
   settings.useProxy=document.getElementById('setProxy').value==='true';
   settings.rateMode=document.getElementById('setRateMode').value;
@@ -1039,7 +1074,7 @@ document.getElementById('ageNo').onclick=()=>{ document.getElementById('nsfwTogg
 document.getElementById('generateBtn').onclick=generate;
 document.getElementById('loadMoreBtn').onclick=generate;
 document.getElementById('categorySelect').onchange=e=>{ selectedCategory=e.target.value; };
-document.getElementById('layoutSelect').onchange=e=>{ settings.layout=e.target.value; STORE.set('sv_settings',settings); applySettings(); };
+
 document.getElementById('sortSelect').onchange=()=>{ shuffledOrder=null; renderGrid(); };
 document.getElementById('searchInput').addEventListener('keydown',e=>{ if(e.key==='Enter') generate(); });
 document.addEventListener('keydown',e=>{
