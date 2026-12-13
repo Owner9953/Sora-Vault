@@ -18,6 +18,7 @@ export function normalize(o: Partial<VaultImage> & { provider: string }): VaultI
     nsfw: !!o.nsfw,
     color: o.color || null,
     fav: false,
+    note: o.note,
   };
 }
 

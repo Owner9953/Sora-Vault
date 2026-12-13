@@ -88,8 +88,37 @@ export default function App() {
   const [animatedToggle, setAnimatedToggle] = useState(false);
   const [orientation, setOrientation] = useState('');
   const [count, setCount] = useState(12);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [filterProvider, setFilterProvider] = useState('');
+  const [filterSize, setFilterSize] = useState('');
+  const [notes, setNotes] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('sv_notes') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('sv_notes', JSON.stringify(notes));
+    } catch {}
+  }, [notes]);
 
   const shuffledOrderRef = useRef<number[] | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setLightboxOpen(false);
+      setSettingsOpen(false);
+      setDashboardOpen(false);
+      setDrawerOpen(false);
+      setSelectionMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     loadImnbPool();
@@ -138,17 +167,29 @@ export default function App() {
   );
 
   const displayImages = useMemo(() => {
-    if (viewMode === 'vault') {
-      let favList = favorites;
+    const applyFilters = (list: VaultImage[]) => {
+      let out = list;
       const q = search.trim().toLowerCase();
-      if (q) favList = favorites.filter((img) => (img.tags || []).some((t) => String(t).toLowerCase().includes(q)) || providerName(providers, img.provider).toLowerCase().includes(q));
-      return getSortedImages(favList);
+      if (q) out = out.filter((img) => (img.tags || []).some((t) => String(t).toLowerCase().includes(q)) || providerName(providers, img.provider).toLowerCase().includes(q));
+      if (filterProvider) out = out.filter((img) => img.provider === filterProvider);
+      if (filterSize === 'large') out = out.filter((img) => (img.width || 0) >= 1200 || (img.height || 0) >= 1200);
+      if (filterSize === 'medium') out = out.filter((img) => (img.width || 0) >= 600 && (img.width || 0) < 1200);
+      if (filterSize === 'small') out = out.filter((img) => (img.width || 0) > 0 && (img.width || 0) < 600);
+      return out;
+    };
+    if (viewMode === 'vault') {
+      return getSortedImages(applyFilters(favorites));
     }
-    const q = search.trim().toLowerCase();
-    let baseList = currentImages;
-    if (q) baseList = currentImages.filter((img) => (img.tags || []).some((t) => String(t).toLowerCase().includes(q)) || providerName(providers, img.provider).toLowerCase().includes(q));
-    return getSortedImages(baseList);
-  }, [viewMode, favorites, search, currentImages, providers, getSortedImages]);
+    return getSortedImages(applyFilters(currentImages));
+  }, [viewMode, favorites, search, currentImages, providers, getSortedImages, filterProvider, filterSize]);
+  const selectionModeRef = useRef(selectionMode);
+  useEffect(() => {
+    selectionModeRef.current = selectionMode;
+  }, [selectionMode]);
+  const displayImagesRef = useRef(displayImages);
+  useEffect(() => {
+    displayImagesRef.current = displayImages;
+  }, [displayImages]);
 
   const toggleFav = useCallback(
     (img: VaultImage) => {
@@ -234,11 +275,12 @@ export default function App() {
   const didInit = useRef(false);
   useEffect(() => {
     if (didInit.current) return;
+    if (!providers.length) return;
     didInit.current = true;
-    if (settings.autoLoad && providers.length) {
+    if (settings.autoLoad) {
       generate();
     }
-  }, [providers]);
+  }, [providers, settings.autoLoad, generate]);
 
   const openLightbox = useCallback((i: number) => {
     setLightboxIndex(i);
@@ -335,9 +377,45 @@ export default function App() {
             <div className={`chip ${viewMode === 'vault' ? 'active' : ''}`} onClick={() => setViewMode('vault')}>
               Vault
             </div>
+            <select value={filterProvider} onChange={(e) => setFilterProvider(e.target.value)} title="Filter by provider">
+              <option value="">All providers</option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <select value={filterSize} onChange={(e) => setFilterSize(e.target.value)} title="Filter by size">
+              <option value="">Any size</option>
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
           </div>
           <div className="right">
             <span style={{ fontSize: '.8rem', color: 'var(--muted)' }}>{status}</span>
+            <button className={`btn ghost ${selectionMode ? 'active' : ''}`} onClick={() => { setSelectionMode((v) => !v); setSelectedIds(new Set()); }}>
+              {selectionMode ? 'Done selecting' : 'Select'}
+            </button>
+            {selectionMode && selectedIds.size > 0 && (
+              <>
+                <button className="btn ghost" onClick={() => {
+                  displayImages.filter((img) => selectedIds.has(img.id)).forEach((img) => {
+                    if (!favSet.has(img.id)) toggleFav(img);
+                  });
+                }}>
+                  Favorite {selectedIds.size}
+                </button>
+                <button className="btn ghost" onClick={() => {
+                  displayImages.filter((img) => selectedIds.has(img.id)).forEach((img) => downloadImg(img));
+                }}>
+                  Download {selectedIds.size}
+                </button>
+                <button className="btn ghost" onClick={() => setSelectedIds(new Set())}>
+                  Clear
+                </button>
+              </>
+            )}
             <button className="btn ghost" onClick={generate}>
               Load more
             </button>
@@ -363,8 +441,37 @@ export default function App() {
             <div
               key={img.id + i}
               className="imgcard"
-              style={{ aspectRatio: img.width && img.height ? `${img.width}/${img.height}` : '16/9' }}
-              onClick={() => openLightbox(i)}
+              style={{ aspectRatio: img.width && img.height ? `${img.width}/${img.height}` : '16/9', outline: selectedIds.has(img.id) ? '2px solid var(--accent2)' : 'none' }}
+              role="button"
+              tabIndex={0}
+              aria-label={(img.tags || []).join(' ') || 'Image'}
+              onClick={() => {
+                if (selectionModeRef.current) {
+                  setSelectedIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(img.id)) next.delete(img.id);
+                    else next.add(img.id);
+                    return next;
+                  });
+                } else {
+                  openLightbox(i);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  if (selectionModeRef.current) {
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(img.id)) next.delete(img.id);
+                      else next.add(img.id);
+                      return next;
+                    });
+                  } else {
+                    openLightbox(i);
+                  }
+                }
+              }}
             >
               <img
                 loading="lazy"
@@ -429,7 +536,13 @@ export default function App() {
                 </div>
               </div>
               <div className="overlay">
-                <div className="meta">{(img.tags || []).slice(0, 4).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
+                <div className="meta">
+                  {(img.tags || []).slice(0, 4).map((t, idx) => (
+                    <span className="tag" key={idx}>
+                      {t}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
           ))}
@@ -455,11 +568,22 @@ export default function App() {
                     setSelectedProvider(selectedProvider === p.id ? null : p.id);
                   }}
                 >
+                  <input
+                    type="checkbox"
+                    checked={p.enabled}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      p.enabled = e.target.checked;
+                      setProviders([...providers]);
+                    }}
+                    aria-label={`Enable ${p.name}`}
+                  />
                   <div className={`dot ${dotClass}`}></div>
                   <div className="info">
                     <div className="name">{p.name}</div>
                     <div className="meta">
                       <span>{p.stats.req} req</span>
+                      <span>{p.stats.err} err</span>
                       <span>{st.queued} q</span>
                     </div>
                   </div>
@@ -514,6 +638,12 @@ export default function App() {
           </div>
         </div>
         <div className="section">
+          <h3>Provider health</h3>
+          <button className="btn ghost" style={{ width: '100%' }} onClick={() => { setProviders(buildProviders(settings)); setStatus('Providers reset'); }}>
+            Retry all providers
+          </button>
+        </div>
+        <div className="section">
           <h3>Advanced</h3>
           <button className="btn ghost" style={{ width: '100%' }} onClick={() => setSettingsOpen(true)}>
             Settings
@@ -523,7 +653,7 @@ export default function App() {
 
       {/* Lightbox */}
       {lightboxOpen && lbImg && (
-        <div className="modal-backdrop open" id="lightboxBackdrop" onClick={(e) => { if (e.target && (e.target as HTMLElement).id === 'lightboxBackdrop') closeLightbox(); }}>
+        <div className="modal-backdrop open" id="lightboxBackdrop" role="dialog" aria-modal="true" aria-label="Image lightbox" onClick={(e) => { if (e.target && (e.target as HTMLElement).id === 'lightboxBackdrop') closeLightbox(); }}>
           <div className="modal">
             <div className="lightbox">
               <div className="imgwrap">
@@ -541,7 +671,38 @@ export default function App() {
                 </div>
                 <div className="row">
                   <span className="label">Tags</span>
-                  <div id="lbTags">{(lbImg.tags || []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join(' ') || '—'}</div>
+                  <div id="lbTags">
+                    {(lbImg.tags || []).length ? (
+                      (lbImg.tags || []).map((t, idx) => (
+                        <span className="tag" key={idx}>
+                          {t}
+                        </span>
+                      ))
+                    ) : (
+                      '—'
+                    )}
+                  </div>
+                </div>
+                <div className="row">
+                  <span className="label">Source</span>
+                  <span>
+                    {lbImg.source ? (
+                      <a href={lbImg.source} target="_blank" rel="noreferrer">
+                        {lbImg.source}
+                      </a>
+                    ) : (
+                      '—'
+                    )}
+                  </span>
+                </div>
+                <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                  <span className="label">Notes</span>
+                  <textarea
+                    value={notes[lbImg.id] || ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [lbImg.id]: e.target.value }))}
+                    placeholder="Add a note"
+                    style={{ minHeight: 60 }}
+                  />
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                   <button className="btn ghost" onClick={() => { toggleFav(lbImg); }}>
@@ -576,7 +737,7 @@ export default function App() {
 
       {/* Settings modal */}
       {settingsOpen && (
-        <div className="modal-backdrop open" id="settingsBackdrop" onClick={(e) => { if ((e.target as HTMLElement).id === 'settingsBackdrop') setSettingsOpen(false); }}>
+        <div className="modal-backdrop open" id="settingsBackdrop" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => { if ((e.target as HTMLElement).id === 'settingsBackdrop') setSettingsOpen(false); }}>
                      <div className="modal" id="settingsModal">
             <div className="settings-grid">
               <label>
@@ -621,7 +782,47 @@ export default function App() {
                 </select>
               </label>
             </div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
+              <button className="btn ghost" onClick={() => {
+                const data = { version: 1, favorites, notes, exportedAt: new Date().toISOString() };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'sora-vault.json';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+              }}>
+                Export vault
+              </button>
+              <button className="btn ghost" onClick={() => fileInputRef.current?.click()}>
+                Import vault
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files && e.target.files[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    try {
+                      const data = JSON.parse(String(reader.result || '{}'));
+                      if (Array.isArray(data.favorites)) setFavorites(data.favorites);
+                      if (data.notes && typeof data.notes === 'object') setNotes(data.notes);
+                      setStatus('Vault imported');
+                    } catch {
+                      setStatus('Import failed');
+                    }
+                  };
+                  reader.readAsText(file);
+                  e.target.value = '';
+                }}
+              />
               <button className="btn" onClick={saveSettingsNow}>
                 Save
               </button>
@@ -635,7 +836,7 @@ export default function App() {
 
       {/* Dashboard modal */}
       {dashboardOpen && (
-        <div className="modal-backdrop open" id="dashboardBackdrop" onClick={(e) => { if ((e.target as HTMLElement).id === 'dashboardBackdrop') setDashboardOpen(false); }}>
+        <div className="modal-backdrop open" id="dashboardBackdrop" role="dialog" aria-modal="true" aria-label="Dashboard" onClick={(e) => { if ((e.target as HTMLElement).id === 'dashboardBackdrop') setDashboardOpen(false); }}>
                      <div className="modal" id="dashboardModal">
             <h2>Dashboard</h2>
             <div className="dash-stats">

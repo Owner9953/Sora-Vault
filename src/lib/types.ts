@@ -11,6 +11,7 @@ export interface VaultImage {
   nsfw: boolean;
   color: string | null;
   fav: boolean;
+  note?: string;
 }
 
 export interface ProviderStats {
