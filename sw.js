@@ -1,4 +1,4 @@
-const VERSION = 'sv-v4';
+const VERSION = 'sv-v5';
 const SHELL = 'sv-shell-' + VERSION;
 const IMAGES = 'sv-images-' + VERSION;
 const SHELL_ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-512.jpg'];

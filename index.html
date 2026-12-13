@@ -28,7 +28,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 a{color:var(--accent2);text-decoration:none}
 button{font-family:inherit}
 .app{display:flex;flex-direction:column;min-height:100vh}
-.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border)}
+.topbar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border)}
+.topbar-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.05rem}
 .logo .orb{width:24px;height:24px;border-radius:6px;background:var(--accent)}
 .searchbox{flex:1;max-width:480px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:7px 12px}
@@ -138,21 +139,23 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent)}
 .ring .bg{stroke:var(--border);stroke-width:3;fill:none}
 .ring .fg{stroke:var(--accent2);stroke-width:3;fill:none;stroke-linecap:round;transition:stroke-dashoffset .4s}
 @media(max-width:900px){.grid{columns:3}.drawer{width:100%}}
-@media(max-width:600px){.grid{columns:2}.topbar{flex-wrap:wrap}.searchbox{flex:1 1 100%;max-width:100%}.btn{padding:6px 10px;font-size:.8rem}.settings-grid{grid-template-columns:1fr}.lightbox{grid-template-columns:1fr}.modal{padding:14px}}
+@media(max-width:600px){.grid{columns:2}.topbar-inner{flex-wrap:wrap}.searchbox{flex:1 1 100%;max-width:100%}.btn{padding:6px 10px;font-size:.8rem}.settings-grid{grid-template-columns:1fr}.lightbox{grid-template-columns:1fr}.modal{padding:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="logo"><div class="orb"></div> Sora Vault</div>
-    <div class="searchbox"><input id="searchInput" placeholder="Search tags... (Enter)"><button id="searchClear" class="ghost" style="background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;padding:0 4px" title="Clear">×</button></div>
-    <div class="actions">
-      <button class="btn ghost" id="viewVaultBtn">Vault <span id="vaultCount">0</span></button>
-      <button class="btn ghost" id="pulseToggleBtn">Pulse</button>
-      <button class="btn ghost" id="dashboardBtn">Dashboard</button>
-      <button class="btn ghost" id="installBtn" style="display:none">Install</button>
-      <button class="btn" id="drawerToggleBtn">Menu</button>
+    <div class="topbar-inner">
+      <div class="logo"><div class="orb"></div> Sora Vault</div>
+      <div class="searchbox"><input id="searchInput" placeholder="Search tags... (Enter)"><button id="searchClear" class="ghost" style="background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;padding:0 4px" title="Clear">×</button></div>
+      <div class="actions">
+        <button class="btn ghost" id="viewVaultBtn">Vault <span id="vaultCount">0</span></button>
+        <button class="btn ghost" id="pulseToggleBtn">Pulse</button>
+        <button class="btn ghost" id="dashboardBtn">Dashboard</button>
+        <button class="btn ghost" id="installBtn" style="display:none">Install</button>
+        <button class="btn" id="drawerToggleBtn">Menu</button>
+      </div>
     </div>
   </header>
   <main class="main">
@@ -411,12 +414,30 @@ function fetchAnimepixels(prov, opts){
 }
 
 function fetchImnb(prov, opts){
-  const count = Math.min(4, opts.count||12);
-  const calls = Array.from({length:count},()=>fetchJSON('https://waifu.imnb.cn:8443/api/open/image/random-info',prov,true));
-  return Promise.all(calls).then(ds=>ds.map(d=>{
-    const info=d.data||d;
-    return normalize({ id:info.imgurl||uid(), url:info.imgurl, provider:prov.id, tags:[info.category,info.device,info.domain].filter(Boolean), source:'https://waifu.imnb.cn:8443', animated:false, width:info.width, height:info.height });
-  }));
+  const want = Math.min(12, parseInt(opts.count) || 8);
+  if(imnbPool.length >= 2){
+    const take = Math.min(want, imnbPool.length);
+    const out = imnbPool.splice(0, take);
+    saveImnbPool();
+    refillImnbPool(prov, 6).catch(function(){});
+    return Promise.resolve(out);
+  }
+  const need = Math.min(4, want);
+  const calls = Array.from({length: need}, function(){ return fetchJSON('https://waifu.imnb.cn:8443/api/open/image/random-info', prov, true).catch(function(){ return null; }); });
+  return Promise.all(calls).then(function(ds){
+    const fresh = [];
+    const seen = new Set();
+    for(const d of ds){
+      if(!d) continue;
+      try {
+        const info = (d && d.data) ? d.data : d;
+        const img = normalize({ id: info.imgurl || uid(), url: info.imgurl, provider: prov.id, tags: [info.category, info.device, info.domain].filter(Boolean), source: 'https://waifu.imnb.cn:8443', animated: false, width: info.width ? parseInt(info.width) : null, height: info.height ? parseInt(info.height) : null });
+        if(img.url && !seen.has(img.url)){ seen.add(img.url); fresh.push(img); }
+      } catch(e){}
+    }
+    refillImnbPool(prov, 6).catch(function(){});
+    return fresh;
+  });
 }
 
 function fetchPicre(prov, opts){
@@ -607,6 +628,36 @@ let selectedCategory = '';
 let viewMode = 'all'; // all|vault
 let lightboxIndex = -1;
 let loading = false;
+/* ---------- IMNB pool cache ---------- */
+const IMNB_POOL_KEY = 'sv_imnb_pool';
+let imnbPool = [];
+let imnbRefilling = false;
+function loadImnbPool(){ try { imnbPool = JSON.parse(localStorage.getItem(IMNB_POOL_KEY) || '[]'); if(!Array.isArray(imnbPool)) imnbPool = []; } catch(e){ imnbPool = []; } }
+function saveImnbPool(){ try { localStorage.setItem(IMNB_POOL_KEY, JSON.stringify(imnbPool.slice(-80))); } catch(e){} }
+async function refillImnbPool(prov, n){
+  if(imnbRefilling) return;
+  imnbRefilling = true;
+  try {
+    n = n || 6;
+    const calls = Array.from({length:n}, ()=> fetchJSON('https://waifu.imnb.cn:8443/api/open/image/random-info', prov, true).catch(()=>null));
+    const ds = await Promise.all(calls);
+    const seen = new Set(imnbPool.map(x=>x.url));
+    const fresh = [];
+    for(const d of ds){
+      if(!d) continue;
+      try {
+        const info = (d && d.data) ? d.data : d;
+        const img = normalize({ id: info.imgurl || uid(), url: info.imgurl, provider: prov.id, tags: [info.category, info.device, info.domain].filter(Boolean), source: 'https://waifu.imnb.cn:8443', animated: false, width: info.width ? parseInt(info.width) : null, height: info.height ? parseInt(info.height) : null });
+        if(img.url && !seen.has(img.url)){ seen.add(img.url); fresh.push(img); }
+      } catch(e){}
+    }
+    if(fresh.length){
+      imnbPool.push(...fresh);
+      if(imnbPool.length > 100) imnbPool = imnbPool.slice(-100);
+      saveImnbPool();
+    }
+  } finally { imnbRefilling = false; }
+}
 let waveBars = Array.from({length:24},()=>Math.random()*0.3+0.1);
 
 /* ---------- Image cache (IndexedDB) ---------- */
@@ -1143,6 +1194,7 @@ function renderQuickTags(){
 /* ---------- Init ---------- */
 async function init(){
   applySettings();
+  loadImnbPool();
   buildProviders();
   renderProviders();
   updateCategorySelect();
@@ -1153,6 +1205,8 @@ async function init(){
   if(Array.isArray(cached) && cached.length){ currentImages = cached; }
   renderGrid();
   renderPulse();
+  const imnbProv = providers.find(function(p){ return p.id === 'imnb'; });
+  if(imnbProv) refillImnbPool(imnbProv, 8).catch(function(){});
   if(settings.autoLoad) generate();
 }
 /* ---------- PWA ---------- */

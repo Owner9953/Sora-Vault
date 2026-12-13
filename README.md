@@ -53,7 +53,7 @@ The repository includes a GitHub Pages workflow in `.github/workflows/static.yml
 
 ## Storage
 
-Settings and favorites are stored in the browser (`localStorage`); cached image metadata and dimensions are stored in IndexedDB (`sora-vault`), with a `localStorage` fallback. No backend is required.
+Settings and favorites are stored in the browser (`localStorage`); cached image metadata and dimensions are stored in IndexedDB (`sora-vault`), with a `localStorage` fallback. IMNB Vault posts are pooled in `localStorage` (`sv_imnb_pool`) so repeat loads stay fast. No backend is required.
 
 ## Project structure
 
