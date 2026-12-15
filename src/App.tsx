@@ -438,13 +438,14 @@ export default function App() {
             </div>
           )}
           {displayImages.map((img, i) => (
-            <div
+            <article
               key={img.id + i}
-              className="imgcard"
-              style={{ aspectRatio: img.width && img.height ? `${img.width}/${img.height}` : '16/9', outline: selectedIds.has(img.id) ? '2px solid var(--accent2)' : 'none' }}
+              className={`imgcard${selectedIds.has(img.id) ? ' is-selected' : ''}`}
+              style={{ aspectRatio: img.width && img.height ? `${img.width}/${img.height}` : '16/9' }}
               role="button"
               tabIndex={0}
               aria-label={(img.tags || []).join(' ') || 'Image'}
+              aria-pressed={selectedIds.has(img.id)}
               onClick={() => {
                 if (selectionModeRef.current) {
                   setSelectedIds((prev) => {
@@ -473,78 +474,85 @@ export default function App() {
                 }
               }}
             >
-              <img
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                src={img.url}
-                alt={(img.tags || []).join(' ')}
-                style={{ opacity: 0, transition: 'opacity .35s ease' }}
-                onLoad={(e) => {
-                  const el = e.currentTarget;
-                  if (!img.width || !img.height) {
-                    if (el.naturalWidth && el.naturalHeight) {
-                      img.width = el.naturalWidth;
-                      img.height = el.naturalHeight;
+              <div className="imgcard-media">
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  src={img.url}
+                  alt={(img.tags || []).join(' ')}
+                  style={{ opacity: 0, transition: 'opacity .35s ease' }}
+                  onLoad={(e) => {
+                    const el = e.currentTarget;
+                    if (!img.width || !img.height) {
+                      if (el.naturalWidth && el.naturalHeight) {
+                        img.width = el.naturalWidth;
+                        img.height = el.naturalHeight;
+                      }
                     }
-                  }
-                  el.style.opacity = '1';
-                }}
-                onError={(e) => {
-                  const el = e.currentTarget;
-                  if (!el.src.startsWith('https://proxy.cors.dev/')) {
-                    el.src = `https://proxy.cors.dev/${img.url}`;
-                    return;
-                  }
-                  el.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='300'%3E%3Crect width='200' height='300' fill='%231a1d3a'/%3E%3Ctext x='100' y='150' fill='%239aa3d6' text-anchor='middle'%3E%E2%9A%A0%3C/text%3E%3C/svg%3E";
-                }}
-              />
-              <div className="provider-badge">{escapeHtml(providerName(providers, img.provider))}</div>
-              <div className="size-badge" title="Original size">
-                {img.width && img.height ? `${img.width}×${img.height}` : '?'}
-              </div>
-              <div className="actions">
-                <div
-                  className="iconbtn favbtn"
-                  title="Favorite"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFav(img);
+                    el.style.opacity = '1';
                   }}
-                >
-                  {favSet.has(img.id) ? '❤' : '♡'}
-                </div>
-                <div
-                  className="iconbtn dlbtn"
-                  title="Download"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    downloadImg(img);
+                  onError={(e) => {
+                    const el = e.currentTarget;
+                    if (!el.src.startsWith('https://proxy.cors.dev/')) {
+                      el.src = `https://proxy.cors.dev/${img.url}`;
+                      return;
+                    }
+                    el.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='300'%3E%3Crect width='200' height='300' fill='%231a1d3a'/%3E%3Ctext x='100' y='150' fill='%239aa3d6' text-anchor='middle'%3E%E2%9A%A0%3C/text%3E%3C/svg%3E";
                   }}
-                >
-                  ⬇
+                />
+                <div className="imgcard-chrome">
+                  <span className="provider-badge">{escapeHtml(providerName(providers, img.provider))}</span>
+                  <span className="size-badge" title="Original size">
+                    {img.width && img.height ? `${img.width}×${img.height}` : '?'}
+                  </span>
+                  <div className="imgcard-actions">
+                    <button
+                      type="button"
+                      className="iconbtn favbtn"
+                      title="Favorite"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFav(img);
+                      }}
+                    >
+                      {favSet.has(img.id) ? '❤' : '♡'}
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn dlbtn"
+                      title="Download"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        downloadImg(img);
+                      }}
+                    >
+                      ⬇
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn openbtn"
+                      title="Open"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openLightbox(i);
+                      }}
+                    >
+                      ⤢
+                    </button>
+                  </div>
                 </div>
-                <div
-                  className="iconbtn openbtn"
-                  title="Open"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openLightbox(i);
-                  }}
-                >
-                  ⤢
+                <div className="imgcard-overlay">
+                  <div className="imgcard-tags">
+                    {(img.tags || []).slice(0, 4).map((t, idx) => (
+                      <span className="tag" key={idx}>
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="overlay">
-                <div className="meta">
-                  {(img.tags || []).slice(0, 4).map((t, idx) => (
-                    <span className="tag" key={idx}>
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
+            </article>
           ))}
           {loading && Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton"></div>)}
         </div>
@@ -655,56 +663,63 @@ export default function App() {
       {lightboxOpen && lbImg && (
         <div className="modal-backdrop open" id="lightboxBackdrop" role="dialog" aria-modal="true" aria-label="Image lightbox" onClick={(e) => { if (e.target && (e.target as HTMLElement).id === 'lightboxBackdrop') closeLightbox(); }}>
           <div className="modal">
-            <div className="lightbox">
-              <div className="imgwrap">
+            <section className="lightbox" aria-label="Image preview">
+              <figure className="imgwrap">
                 <img id="lbImg" src={lbImg.fullUrl || lbImg.url} alt="" style={{ opacity: 1 }} onClick={() => (document.getElementById('lbImg') as HTMLElement)?.classList.toggle('zoomed')} />
-              </div>
-              <div className="info">
-                <h2>{(lbImg.tags && lbImg.tags[0]) || 'Image'}</h2>
-                <div className="row">
-                  <span className="label">Provider</span>
-                  <span>{providerName(providers, lbImg.provider)}</span>
-                </div>
-                <div className="row">
-                  <span className="label">Size</span>
-                  <span id="lbSize">{lbImg.width && lbImg.height ? `${lbImg.width}×${lbImg.height}` : '—'}</span>
-                </div>
-                <div className="row">
-                  <span className="label">Tags</span>
-                  <div id="lbTags">
-                    {(lbImg.tags || []).length ? (
-                      (lbImg.tags || []).map((t, idx) => (
-                        <span className="tag" key={idx}>
-                          {t}
-                        </span>
-                      ))
-                    ) : (
-                      '—'
-                    )}
+              </figure>
+              <aside className="info">
+                <header className="lightbox-header">
+                  <h2>{(lbImg.tags && lbImg.tags[0]) || 'Image'}</h2>
+                  <button type="button" className="iconbtn closebtn" onClick={closeLightbox} aria-label="Close preview">✕</button>
+                </header>
+                <dl className="meta-list">
+                  <div className="row">
+                    <dt className="label">Provider</dt>
+                    <dd>{providerName(providers, lbImg.provider)}</dd>
                   </div>
-                </div>
-                <div className="row">
-                  <span className="label">Source</span>
-                  <span>
-                    {lbImg.source ? (
-                      <a href={lbImg.source} target="_blank" rel="noreferrer">
-                        {lbImg.source}
-                      </a>
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </div>
-                <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                  <span className="label">Notes</span>
-                  <textarea
-                    value={notes[lbImg.id] || ''}
-                    onChange={(e) => setNotes((prev) => ({ ...prev, [lbImg.id]: e.target.value }))}
-                    placeholder="Add a note"
-                    style={{ minHeight: 60 }}
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                  <div className="row">
+                    <dt className="label">Size</dt>
+                    <dd id="lbSize">{lbImg.width && lbImg.height ? `${lbImg.width}×${lbImg.height}` : '—'}</dd>
+                  </div>
+                  <div className="row">
+                    <dt className="label">Tags</dt>
+                    <dd id="lbTags">
+                      {(lbImg.tags || []).length ? (
+                        (lbImg.tags || []).map((t, idx) => (
+                          <span className="tag" key={idx}>
+                            {t}
+                          </span>
+                        ))
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div className="row">
+                    <dt className="label">Source</dt>
+                    <dd>
+                      {lbImg.source ? (
+                        <a href={lbImg.source} target="_blank" rel="noreferrer">
+                          {lbImg.source}
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div className="row notes-row">
+                    <dt className="label">Notes</dt>
+                    <dd>
+                      <textarea
+                        value={notes[lbImg.id] || ''}
+                        onChange={(e) => setNotes((prev) => ({ ...prev, [lbImg.id]: e.target.value }))}
+                        placeholder="Add a note"
+                        style={{ minHeight: 60 }}
+                      />
+                    </dd>
+                  </div>
+                </dl>
+                <div className="lightbox-actions">
                   <button className="btn ghost" onClick={() => { toggleFav(lbImg); }}>
                     {favSet.has(lbImg.id) ? '❤ Favorited' : '♡ Favorite'}
                   </button>
@@ -717,11 +732,8 @@ export default function App() {
                   <button className="btn ghost" onClick={() => window.open(lbImg.fullUrl || lbImg.url, '_blank')}>
                     Open full
                   </button>
-                  <button className="btn ghost" onClick={closeLightbox}>
-                    Close
-                  </button>
                 </div>
-                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                <div className="lightbox-nav">
                   <button className="btn ghost" onClick={() => { const list = displayImages.length ? displayImages : currentList; const idx = (lightboxIndex - 1 + list.length) % list.length; setLightboxIndex(idx); }}>
                     Prev
                   </button>
@@ -729,8 +741,8 @@ export default function App() {
                     Next
                   </button>
                 </div>
-              </div>
-            </div>
+              </aside>
+            </section>
           </div>
         </div>
       )}
